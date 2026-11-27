@@ -1,6 +1,7 @@
 plugins {
     id("homelab.android.application")
     id("homelab.android.compose")
+    id("homelab.android.hilt")
 }
 
 android {
@@ -26,4 +27,6 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.kotlinx.coroutines.android)
 }
