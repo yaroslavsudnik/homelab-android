@@ -22,3 +22,15 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "homelab-android-driver"
+
+include(":app")
+
+include(":core:model")
+include(":core:common")
+include(":core:navigation")
+include(":core:designsystem")
+include(":core:database")
+include(":core:datastore")
+include(":core:network")
+
+include(":feature:connection")

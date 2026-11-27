@@ -1,0 +1,29 @@
+plugins {
+    id("homelab.android.application")
+    id("homelab.android.compose")
+}
+
+android {
+    namespace = "com.homelab.app"
+
+    defaultConfig {
+        applicationId = "com.homelab.app"
+        versionCode = 1
+        versionName = "1.0"
+    }
+}
+
+dependencies {
+    implementation(project(":feature:connection"))
+    implementation(project(":core:navigation"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:common"))
+    implementation(project(":core:datastore"))
+    implementation(project(":core:network"))
+    implementation(project(":core:database"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+}
