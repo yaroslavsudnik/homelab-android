@@ -30,6 +30,12 @@ extensions.configure<ApplicationExtension> {
     }
 }
 
+// KSP registers empty unit-test source directories in every module, which makes Gradle
+// treat the module as "has tests" even when none are declared yet.
+tasks.withType<Test>().configureEach {
+    failOnNoDiscoveredTests = false
+}
+
 dependencies {
     add("testImplementation", libs.findLibrary("junit-jupiter").get())
     add("testImplementation", libs.findLibrary("junit-jupiter-params").get())
