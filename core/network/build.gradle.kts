@@ -6,6 +6,10 @@ plugins {
 
 android {
     namespace = "com.homelab.core.network"
+
+    buildFeatures {
+        buildConfig = true
+    }
 }
 
 dependencies {
@@ -19,4 +23,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.okhttp.sse)
+
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
+    testImplementation(libs.mockk)
+    testImplementation(libs.okhttp.mockwebserver)
 }
