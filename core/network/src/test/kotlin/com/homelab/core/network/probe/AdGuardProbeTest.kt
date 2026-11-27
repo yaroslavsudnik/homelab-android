@@ -6,6 +6,7 @@ import com.homelab.core.model.ServiceConfig
 import com.homelab.core.model.ServiceCredentials
 import com.homelab.core.model.ServiceKind
 import com.homelab.core.network.api.adguard.AdGuardApi
+import com.homelab.core.network.RetryPolicy
 import com.homelab.core.network.testing.testRetrofit
 import kotlinx.coroutines.test.runTest
 import okhttp3.Credentials
@@ -26,7 +27,7 @@ class AdGuardProbeTest {
     @BeforeEach
     fun setUp() {
         server.start()
-        probe = AdGuardProbe(testRetrofit().create(AdGuardApi::class.java))
+        probe = AdGuardProbe(testRetrofit().create(AdGuardApi::class.java), RetryPolicy(baseDelayMs = 1))
     }
 
     @AfterEach

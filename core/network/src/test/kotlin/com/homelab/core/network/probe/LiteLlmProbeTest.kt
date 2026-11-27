@@ -6,6 +6,7 @@ import com.homelab.core.model.ServiceConfig
 import com.homelab.core.model.ServiceCredentials
 import com.homelab.core.model.ServiceKind
 import com.homelab.core.network.api.litellm.LiteLlmApi
+import com.homelab.core.network.RetryPolicy
 import com.homelab.core.network.testing.testRetrofit
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
@@ -26,7 +27,7 @@ class LiteLlmProbeTest {
     @BeforeEach
     fun setUp() {
         server.start()
-        probe = LiteLlmProbe(testRetrofit().create(LiteLlmApi::class.java))
+        probe = LiteLlmProbe(testRetrofit().create(LiteLlmApi::class.java), RetryPolicy(baseDelayMs = 1))
     }
 
     @AfterEach

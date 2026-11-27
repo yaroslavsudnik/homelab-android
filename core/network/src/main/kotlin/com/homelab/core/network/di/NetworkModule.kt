@@ -2,8 +2,6 @@ package com.homelab.core.network.di
 
 import com.homelab.core.network.NetworkClientFactory
 import com.homelab.core.network.NetworkTimeoutConfig
-import com.homelab.core.network.api.adguard.AdGuardApi
-import com.homelab.core.network.api.litellm.LiteLlmApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -40,12 +38,4 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRetrofit(factory: NetworkClientFactory): Retrofit = factory.retrofit()
-
-    @Provides
-    @Singleton
-    fun provideLiteLlmApi(retrofit: Retrofit): LiteLlmApi = retrofit.create(LiteLlmApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideAdGuardApi(retrofit: Retrofit): AdGuardApi = retrofit.create(AdGuardApi::class.java)
 }

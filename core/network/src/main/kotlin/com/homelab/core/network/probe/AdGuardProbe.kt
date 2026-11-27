@@ -6,6 +6,7 @@ import com.homelab.core.model.ServiceConfig
 import com.homelab.core.model.ServiceCredentials
 import com.homelab.core.model.ServiceKind
 import com.homelab.core.network.ConnectionFailureMapper
+import com.homelab.core.network.RetryPolicy
 import com.homelab.core.network.api.adguard.AdGuardApi
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -15,6 +16,7 @@ import okhttp3.Credentials
 @Singleton
 class AdGuardProbe @Inject constructor(
     private val api: AdGuardApi,
+    private val retryPolicy: RetryPolicy,
 ) : ServiceProbe {
 
     override val kind: ServiceKind = ServiceKind.ADGUARD_HOME
@@ -28,10 +30,14 @@ class AdGuardProbe @Inject constructor(
 
         val startedAtNanos = System.nanoTime()
         return try {
-            val response = api.status(
-                statusUrl(config.baseUrl),
-                Credentials.basic(basic.username, basic.password),
-            )
+            val response = retryPolicy.execute(
+                shouldRetry = { !it.isSuccessful && RetryPolicy.isRetryableHttpCode(it.code()) },
+            ) {
+                api.status(
+                    statusUrl(config.baseUrl),
+                    Credentials.basic(basic.username, basic.password),
+                )
+            }
             if (response.isSuccessful) {
                 ConnectionTestResult.Success(
                     latencyMs = elapsedMsSince(startedAtNanos),

@@ -6,6 +6,7 @@ import com.homelab.core.model.ServiceConfig
 import com.homelab.core.model.ServiceCredentials
 import com.homelab.core.model.ServiceKind
 import com.homelab.core.network.ConnectionFailureMapper
+import com.homelab.core.network.RetryPolicy
 import com.homelab.core.network.api.litellm.LiteLlmApi
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -14,6 +15,7 @@ import javax.inject.Singleton
 @Singleton
 class LiteLlmProbe @Inject constructor(
     private val api: LiteLlmApi,
+    private val retryPolicy: RetryPolicy,
 ) : ServiceProbe {
 
     override val kind: ServiceKind = ServiceKind.LITELLM
@@ -27,7 +29,11 @@ class LiteLlmProbe @Inject constructor(
 
         val startedAtNanos = System.nanoTime()
         return try {
-            val response = api.models(modelsUrl(config.baseUrl), BEARER_PREFIX + bearer.token)
+            val response = retryPolicy.execute(
+                shouldRetry = { !it.isSuccessful && RetryPolicy.isRetryableHttpCode(it.code()) },
+            ) {
+                api.models(modelsUrl(config.baseUrl), BEARER_PREFIX + bearer.token)
+            }
             if (response.isSuccessful) {
                 val modelsCount = response.body()?.data?.size
                 ConnectionTestResult.Success(
