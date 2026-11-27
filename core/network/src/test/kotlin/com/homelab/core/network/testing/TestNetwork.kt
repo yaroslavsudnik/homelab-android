@@ -6,8 +6,13 @@ import kotlinx.serialization.json.Json
 import retrofit2.Retrofit
 
 /** Retrofit wired exactly like production, but with short timeouts for tests. */
-internal fun testRetrofit(): Retrofit = NetworkClientFactory(
+internal fun testRetrofit(
+    debugLogging: Boolean = false,
+    timeouts: NetworkTimeoutConfig = FAST_TIMEOUTS,
+): Retrofit = NetworkClientFactory(
     json = Json { ignoreUnknownKeys = true },
-    debugLogging = false,
-    timeouts = NetworkTimeoutConfig(connectMs = 2_000, readMs = 2_000, writeMs = 2_000),
+    debugLogging = debugLogging,
+    timeouts = timeouts,
 ).retrofit()
+
+internal val FAST_TIMEOUTS = NetworkTimeoutConfig(connectMs = 2_000, readMs = 2_000, writeMs = 2_000)
