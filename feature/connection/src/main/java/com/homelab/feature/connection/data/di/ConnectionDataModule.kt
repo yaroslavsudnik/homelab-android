@@ -1,5 +1,6 @@
 package com.homelab.feature.connection.data.di
 
+import com.homelab.feature.connection.data.ConnectionRepositoryRouter
 import com.homelab.feature.connection.data.DemoConnectionRepository
 import com.homelab.feature.connection.data.RealConnectionRepository
 import com.homelab.feature.connection.domain.ConnectionRepository
@@ -23,4 +24,7 @@ abstract class ConnectionDataModule {
     @Binds
     @DemoImpl
     abstract fun bindDemoRepository(implementation: DemoConnectionRepository): ConnectionRepository
+
+    @Binds
+    abstract fun bindConnectionRepository(implementation: ConnectionRepositoryRouter): ConnectionRepository
 }
