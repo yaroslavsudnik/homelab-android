@@ -82,7 +82,7 @@ class LiteLlmProbeTest {
 
         val result = probe.probe(config(), ServiceCredentials.Bearer(TOKEN))
 
-        assertEquals(ConnectionTestResult.Failure(ConnectionFailure.Unknown(401)), result)
+        assertEquals(ConnectionTestResult.Failure(ConnectionFailure.Unauthorized), result)
     }
 
     @Test

@@ -75,7 +75,7 @@ class AdGuardProbeTest {
 
         val result = probe.probe(config(), ServiceCredentials.Basic(USERNAME, PASSWORD))
 
-        assertEquals(ConnectionTestResult.Failure(ConnectionFailure.Unknown(403)), result)
+        assertEquals(ConnectionTestResult.Failure(ConnectionFailure.Forbidden), result)
     }
 
     private fun config() = ServiceConfig(

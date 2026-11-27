@@ -5,11 +5,10 @@ import com.homelab.core.model.ConnectionTestResult
 import com.homelab.core.model.ServiceConfig
 import com.homelab.core.model.ServiceCredentials
 import com.homelab.core.model.ServiceKind
+import com.homelab.core.network.ConnectionFailureMapper
 import com.homelab.core.network.api.litellm.LiteLlmApi
-import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 
 /** Checks a LiteLLM gateway by listing its models with a bearer token. */
 @Singleton
@@ -37,14 +36,10 @@ class LiteLlmProbe @Inject constructor(
                 )
             } else {
                 response.errorBody()?.close()
-                ConnectionTestResult.Failure(ConnectionFailure.Unknown(response.code()))
+                ConnectionTestResult.Failure(ConnectionFailureMapper.map(response.code()))
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SocketTimeoutException) {
-            ConnectionTestResult.Failure(ConnectionFailure.Timeout)
         } catch (e: Throwable) {
-            ConnectionTestResult.Failure(ConnectionFailure.Network)
+            ConnectionTestResult.Failure(ConnectionFailureMapper.map(e))
         }
     }
 
