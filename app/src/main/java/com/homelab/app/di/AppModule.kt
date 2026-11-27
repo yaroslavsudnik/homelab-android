@@ -21,8 +21,7 @@ object AppModule {
     @Provides
     @Singleton
     @AppScope
-    fun provideAppScope(@IoDispatcher dispatcher: CoroutineDispatcher): CoroutineScope =
-        CoroutineScope(SupervisorJob() + dispatcher)
+    fun provideAppScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Provides
     @Singleton
