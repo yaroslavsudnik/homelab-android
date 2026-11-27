@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.flatMapLatest
  * built, and the active one is chosen at call time. [observe] re-subscribes with
  * `flatMapLatest`, so flipping the mode in runtime never recreates a ViewModel.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 class DemoAwareRepository<T : Any>(
     private val gate: DemoModeGate,
     private val real: T,
@@ -18,6 +17,7 @@ class DemoAwareRepository<T : Any>(
 
     fun current(): T = if (gate.isDemo.value) demo else real
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun <R> observe(block: (T) -> Flow<R>): Flow<R> =
         gate.isDemo.flatMapLatest { isDemo -> block(if (isDemo) demo else real) }
 
