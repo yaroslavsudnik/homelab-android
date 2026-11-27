@@ -5,10 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.homelab.core.common.demo.DemoModeGate
 import com.homelab.core.common.di.IoDispatcher
 import com.homelab.core.datastore.contract.SecretStore
 import com.homelab.core.datastore.contract.SettingsRepository
 import com.homelab.core.datastore.crypto.EncryptedSecretStore
+import com.homelab.core.datastore.demo.DemoModeProvider
 import com.homelab.core.datastore.storage.DataStoreKeys
 import com.homelab.core.datastore.storage.PreferencesSettingsRepository
 import dagger.Module
@@ -45,4 +47,8 @@ object DataStoreModule {
     fun provideSettingsRepository(
         implementation: PreferencesSettingsRepository,
     ): SettingsRepository = implementation
+
+    @Provides
+    @Singleton
+    fun provideDemoModeGate(implementation: DemoModeProvider): DemoModeGate = implementation
 }
