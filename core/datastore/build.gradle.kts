@@ -9,9 +9,14 @@ android {
 
 dependencies {
     api(project(":core:model"))
-    implementation(project(":core:common"))
+    api(project(":core:common"))
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.tink.android)
     implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(libs.androidx.datastore.preferences.core)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
+    testImplementation(libs.mockk)
 }
