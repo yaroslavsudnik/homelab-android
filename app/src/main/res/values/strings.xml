@@ -3,4 +3,5 @@
     <string name="app_name">Homelab</string>
     <string name="dashboard_title">Dashboard</string>
     <string name="chat_title">Chat</string>
+    <string name="connection_tab_title">Connection</string>
 </resources>
