@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="connection_title">Connection &amp; Demo Mode</string>
+    <string name="connection_saved">Configuration saved</string>
+    <string name="connection_cleared">Service configuration removed</string>
+    <string name="connection_action_failed">Could not apply the change. Please try again</string>
 </resources>
