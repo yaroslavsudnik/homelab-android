@@ -256,6 +256,9 @@ class ConnectionViewModel @Inject constructor(
                 status = ServiceStatusUi.Error,
                 failure = result.failure,
                 latencyMs = null,
+                // The invariant is "the draft never outlives a check": the stored secret stays
+                // available for a retry, while the typed one must not linger in memory.
+                secretDraft = "",
             )
         }
 
