@@ -11,4 +11,5 @@ dependencies {
     api(project(":core:model"))
 
     implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
 }

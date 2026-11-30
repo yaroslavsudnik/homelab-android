@@ -20,11 +20,15 @@ object AppRadius {
     val chip = 8.dp
 }
 
-/** Fixed icon and touch-target sizes of the design system. */
+/** Fixed icon, chip and touch-target sizes of the design system. */
 object AppSize {
     val minTouchTarget = 48.dp
     val statusIcon = 16.dp
     val topBarIcon = 24.dp
     val accentStripe = 4.dp
     val progressStroke = 2.dp
+    val chipMinHeight = 24.dp
+    val chipBorder = 1.dp
+    val skeletonHeight = 20.dp
+    val cardElevation = 1.dp
 }
