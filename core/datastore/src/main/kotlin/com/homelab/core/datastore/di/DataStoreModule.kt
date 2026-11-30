@@ -9,7 +9,9 @@ import com.homelab.core.common.demo.DemoModeGate
 import com.homelab.core.common.di.IoDispatcher
 import com.homelab.core.datastore.contract.SecretStore
 import com.homelab.core.datastore.contract.SettingsRepository
+import com.homelab.core.datastore.crypto.AeadProvider
 import com.homelab.core.datastore.crypto.EncryptedSecretStore
+import com.homelab.core.datastore.crypto.TinkAeadProvider
 import com.homelab.core.datastore.demo.DemoModeProvider
 import com.homelab.core.datastore.storage.DataStoreKeys
 import com.homelab.core.datastore.storage.PreferencesSettingsRepository
@@ -37,6 +39,10 @@ object DataStoreModule {
         scope = CoroutineScope(SupervisorJob() + ioDispatcher),
         produceFile = { context.preferencesDataStoreFile(DataStoreKeys.FILE_NAME) },
     )
+
+    @Provides
+    @Singleton
+    fun provideAeadProvider(implementation: TinkAeadProvider): AeadProvider = implementation
 
     @Provides
     @Singleton
