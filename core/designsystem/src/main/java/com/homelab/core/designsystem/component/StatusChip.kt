@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.homelab.core.designsystem.theme.AppRadius
 import com.homelab.core.designsystem.theme.AppSize
 import com.homelab.core.designsystem.theme.AppSpacing
@@ -75,7 +74,6 @@ fun StatusChip(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = colors.content,
-            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
