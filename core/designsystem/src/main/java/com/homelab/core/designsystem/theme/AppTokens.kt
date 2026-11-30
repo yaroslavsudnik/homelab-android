@@ -19,3 +19,12 @@ object AppRadius {
     val button = 12.dp
     val chip = 8.dp
 }
+
+/** Fixed icon and touch-target sizes of the design system. */
+object AppSize {
+    val minTouchTarget = 48.dp
+    val statusIcon = 16.dp
+    val topBarIcon = 24.dp
+    val accentStripe = 4.dp
+    val progressStroke = 2.dp
+}
