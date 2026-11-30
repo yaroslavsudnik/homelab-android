@@ -1,7 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="connection_title">Connection &amp; Demo Mode</string>
+    <string name="connection_title">Connection</string>
     <string name="connection_saved">Configuration saved</string>
     <string name="connection_cleared">Service configuration removed</string>
     <string name="connection_action_failed">Could not apply the change. Please try again</string>
+
+    <string name="connection_info_action">About demo mode</string>
+    <string name="connection_info_title">Demo mode</string>
+    <string name="connection_info_message">Demo mode simulates both services, so the app works right after a fresh clone without a single network call. Turn it off to test real https endpoints.</string>
+    <string name="connection_info_close">Close</string>
+
+    <string name="connection_demo_title">Demo mode</string>
+    <string name="connection_demo_supporting">Simulated data, no network used</string>
+    <string name="connection_demo_chip">DEMO</string>
+    <string name="connection_demo_check_caption">Demo check</string>
+
+    <string name="connection_litellm_title">LiteLLM</string>
+    <string name="connection_adguard_title">AdGuardHome</string>
+    <string name="connection_base_url">Base URL</string>
+    <string name="connection_api_key">API Key</string>
+    <string name="connection_username">Login</string>
+    <string name="connection_password">Password</string>
+    <string name="connection_api_key_supporting">min %1$d characters</string>
+    <string name="connection_base_url_placeholder">https://</string>
+
+    <string name="connection_test">Test connection</string>
+    <string name="connection_test_in_progress">Checking…</string>
+    <string name="connection_save">Save</string>
+    <string name="connection_retry">Retry</string>
+    <string name="connection_continue_without_test">Continue without testing</string>
+
+    <string name="connection_status_idle">Not checked</string>
+    <string name="connection_status_checking">Checking</string>
+    <string name="connection_status_connected">Connected</string>
+    <string name="connection_status_error">Error</string>
+
+    <string name="connection_metadata_now">Checked just now · %1$d ms</string>
+    <string name="connection_metadata_minutes">Checked %1$d min ago · %2$d ms</string>
+    <string name="connection_metadata_hours">Checked %1$d h ago · %2$d ms</string>
+
+    <string name="connection_error_blank">Base URL is required</string>
+    <string name="connection_error_too_short">URL is too short</string>
+    <string name="connection_error_too_long">URL is too long</string>
+    <string name="connection_error_missing_scheme">URL must start with https://</string>
+    <string name="connection_error_not_https">Only https is allowed</string>
+    <string name="connection_error_not_a_url">This does not look like a URL</string>
+    <string name="connection_error_ip_literal">IP addresses are not allowed</string>
+    <string name="connection_error_local_host">Local hostnames are not allowed</string>
+    <string name="connection_error_user_info">Do not put credentials into the URL</string>
+    <string name="connection_error_missing_credentials">Enter credentials first</string>
+    <string name="connection_error_unauthorized">Wrong credentials</string>
+    <string name="connection_error_forbidden">Access denied</string>
+    <string name="connection_error_not_found">Wrong Base URL</string>
+    <string name="connection_error_rate_limited">Too many requests, try again later</string>
+    <string name="connection_error_server">Server error (%1$d)</string>
+    <string name="connection_error_timeout">Request timed out</string>
+    <string name="connection_error_network">Network unreachable</string>
+    <string name="connection_error_unknown">Unexpected response (%1$d)</string>
 </resources>
