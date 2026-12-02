@@ -32,7 +32,7 @@
 
     <string name="dashboard_error_invalid_url">Wrong Base URL</string>
     <string name="dashboard_error_missing_credentials">Enter credentials first</string>
-    <string name="dashboard_error_unauthorized">Wrong credentials</string>
+    <string name="dashboard_error_unauthorized">Check password</string>
     <string name="dashboard_error_forbidden">Access denied</string>
     <string name="dashboard_error_not_found">Wrong Base URL</string>
     <string name="dashboard_error_rate_limited">Too many requests, try again later</string>
