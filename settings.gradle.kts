@@ -34,3 +34,4 @@ include(":core:datastore")
 include(":core:network")
 
 include(":feature:connection")
+include(":feature:dashboard")
