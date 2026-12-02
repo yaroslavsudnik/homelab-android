@@ -136,7 +136,7 @@ class DashboardViewModel @Inject constructor(
     private fun ServiceHealth.toCard(): ServiceCardUi = ServiceCardUi(
         kind = kind,
         configured = kind in configuredKinds,
-        status = readiness.toStatus(),
+        status = if (kind in configuredKinds) readiness.toStatus() else ServiceStatusUi.Idle,
         latencyMs = latencyMs,
         failure = failure,
         version = version,
