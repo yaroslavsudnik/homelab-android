@@ -1,6 +1,7 @@
 package com.homelab.core.navigation
 
 import androidx.navigation.NavController
+import com.homelab.core.model.ServiceKind
 
 /**
  * Navigation abstraction so ViewModels never depend on Compose Navigation.
@@ -10,6 +11,12 @@ interface AppNavigator {
     fun toDashboard()
 
     fun toChat()
+
+    /**
+     * Opens the connection screen. [kind] is a reserved focus point of a single service:
+     * [ConnectionRoute] is a `data object`, so the argument is not carried to the destination yet.
+     */
+    fun toConnection(kind: ServiceKind? = null)
 
     fun back()
 }
@@ -27,6 +34,12 @@ class ComposeAppNavigator(
 
     override fun toChat() {
         navController.navigate(ChatRoute) {
+            launchSingleTop = true
+        }
+    }
+
+    override fun toConnection(kind: ServiceKind?) {
+        navController.navigate(ConnectionRoute) {
             launchSingleTop = true
         }
     }
