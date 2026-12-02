@@ -8,4 +8,5 @@ import kotlinx.serialization.Serializable
 data class StatusDto(
     val version: String = "",
     @SerialName("dns_addresses") val dnsAddresses: List<String> = emptyList(),
+    @SerialName("protection_enabled") val protectionEnabled: Boolean = false,
 )

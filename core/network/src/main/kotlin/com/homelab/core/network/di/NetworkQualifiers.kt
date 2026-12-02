@@ -6,3 +6,11 @@ import javax.inject.Qualifier
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class DebugLogging
+
+/**
+ * Marks the readiness profile of the dashboard: its own timeouts (3000/5000/3000), its own
+ * `Retrofit` and a retry policy of a single attempt. Kept apart from the connection-check profile.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class Readiness
