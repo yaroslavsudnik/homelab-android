@@ -16,6 +16,7 @@ android {
 
 dependencies {
     implementation(project(":feature:connection"))
+    implementation(project(":feature:dashboard"))
     implementation(project(":core:navigation"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:common"))

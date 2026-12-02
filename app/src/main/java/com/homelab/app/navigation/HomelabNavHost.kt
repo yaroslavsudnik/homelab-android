@@ -23,6 +23,7 @@ import com.homelab.core.navigation.ComposeAppNavigator
 import com.homelab.core.navigation.ConnectionRoute
 import com.homelab.core.navigation.DashboardRoute
 import com.homelab.feature.connection.ui.ConnectionRoute as ConnectionScreenRoute
+import com.homelab.feature.dashboard.ui.DashboardRoute as DashboardScreenRoute
 
 /**
  * The only place where concrete feature screens are known: `:core:navigation` keeps routes
@@ -55,7 +56,7 @@ fun HomelabNavHost(
                 ConnectionScreenRoute(navigator = navigator)
             }
             composable<DashboardRoute> {
-                ComingSoonScreen(title = stringResource(R.string.dashboard_title))
+                DashboardScreenRoute(navigator = navigator)
             }
             composable<ChatRoute> {
                 ComingSoonScreen(title = stringResource(R.string.chat_title))
