@@ -5,6 +5,6 @@ import kotlinx.serialization.Serializable
 /** A message inside a chat completion request. */
 @Serializable
 data class ChatMessageDto(
-    val role: String = "",
-    val content: String = "",
+    val role: String,
+    val content: String,
 )

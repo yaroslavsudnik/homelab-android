@@ -45,6 +45,7 @@ class LiteLlmChatStreamClient internal constructor(
     private val maxStreamDurationMs: Long,
     private val maxMessageChars: Int = ChatLimits.MAX_MESSAGE_CHARS,
     private val retryBaseDelayMs: Long = ChatLimits.RETRY_BASE_DELAY_MS,
+    private val eventSourceFactory: EventSource.Factory = EventSources.createFactory(client),
     private val validateUrl: (String) -> UrlValidation = { HttpsUrlValidator.validate(it) },
 ) {
 
@@ -88,6 +89,7 @@ class LiteLlmChatStreamClient internal constructor(
 
         var firstTokenJob: Job? = null
         var maxDurationJob: Job? = null
+        var lastFailure: ConnectionFailure? = null
 
         fun emitTerminal(event: ChatStreamEvent) {
             if (completed) return
@@ -123,7 +125,14 @@ class LiteLlmChatStreamClient internal constructor(
             }
         }
 
-        while (!completed) {
+        fun cleanup() {
+            firstTokenJob?.cancel()
+            maxDurationJob?.cancel()
+            currentEventSource?.cancel()
+        }
+
+        try {
+            while (!completed) {
             val attemptResult = CompletableDeferred<AttemptResult>()
 
             val listener = object : EventSourceListener() {
@@ -192,6 +201,7 @@ class LiteLlmChatStreamClient internal constructor(
                             return
                         }
                         if (RetryPolicy.isRetryableHttpCode(code)) {
+                            lastFailure = ConnectionFailureMapper.map(code)
                             attemptResult.complete(AttemptResult.Retryable)
                             return
                         }
@@ -202,6 +212,7 @@ class LiteLlmChatStreamClient internal constructor(
                     if (t != null) {
                         if (t is CancellationException) throw t
                         if (RetryPolicy.isRetryable(t)) {
+                            lastFailure = ConnectionFailureMapper.map(t)
                             attemptResult.complete(AttemptResult.Retryable)
                             return
                         }
@@ -209,6 +220,7 @@ class LiteLlmChatStreamClient internal constructor(
                         return
                     }
 
+                    lastFailure = ConnectionFailure.Network
                     attemptResult.complete(AttemptResult.Retryable)
                 }
 
@@ -217,12 +229,13 @@ class LiteLlmChatStreamClient internal constructor(
                         emitTerminal(ChatStreamEvent.Completed(ChatFinishReason.UNKNOWN, truncated = true))
                     }
                     if (!completed && !firstTokenReceived) {
+                        lastFailure = lastFailure ?: ConnectionFailure.Network
                         attemptResult.complete(AttemptResult.Retryable)
                     }
                 }
             }
 
-            val eventSource = EventSources.createFactory(client).newEventSource(sseRequest, listener)
+            val eventSource = eventSourceFactory.newEventSource(sseRequest, listener)
             currentEventSource = eventSource
 
             val result = attemptResult.await()
@@ -233,7 +246,7 @@ class LiteLlmChatStreamClient internal constructor(
                 }
                 AttemptResult.Retryable -> {
                     if (reconnectsUsed >= ChatLimits.MAX_RECONNECTS) {
-                        emitTerminal(ChatStreamEvent.Failed(ConnectionFailure.Timeout))
+                        emitTerminal(ChatStreamEvent.Failed(lastFailure ?: ConnectionFailure.Timeout))
                         break
                     }
                     reconnectsUsed++
@@ -241,11 +254,8 @@ class LiteLlmChatStreamClient internal constructor(
                 }
             }
         }
-
-        awaitClose {
-            firstTokenJob?.cancel()
-            maxDurationJob?.cancel()
-            currentEventSource?.cancel()
+        } finally {
+            cleanup()
         }
     }
 

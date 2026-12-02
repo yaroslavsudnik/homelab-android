@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 /** Request body for `POST /v1/chat/completions`. Always streams. */
 @Serializable
 data class ChatCompletionRequestDto(
-    val model: String = "",
-    val messages: List<ChatMessageDto> = emptyList(),
+    val model: String,
+    val messages: List<ChatMessageDto>,
     val stream: Boolean = true,
     @SerialName("max_tokens") val maxTokens: Int = ChatLimits.MAX_TOKENS,
     val temperature: Double = ChatLimits.TEMPERATURE,

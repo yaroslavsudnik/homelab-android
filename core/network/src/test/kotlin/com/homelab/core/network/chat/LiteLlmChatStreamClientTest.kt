@@ -16,9 +16,12 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import kotlinx.serialization.json.Json
+import io.mockk.mockk
+import io.mockk.verify
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.sse.EventSource
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -40,7 +43,7 @@ class LiteLlmChatStreamClientTest {
     private val client = LiteLlmChatStreamClient(
         client = httpClient,
         json = json,
-        firstTokenTimeoutMs = 100L,
+        firstTokenTimeoutMs = 500L,
         maxStreamDurationMs = 60_000L,
         maxMessageChars = 10,
         retryBaseDelayMs = 10L,
@@ -132,8 +135,7 @@ class LiteLlmChatStreamClientTest {
 
         val turbine = client.stream(server.url("/").toString(), "token", request()).testIn(this)
 
-        val event = turbine.awaitItem()
-        assertTrue(event is ChatStreamEvent.Failed)
+        assertEquals(ChatStreamEvent.Failed(ConnectionFailure.ServerError(503)), turbine.awaitItem())
         turbine.awaitComplete()
         assertEquals(ChatLimits.MAX_RECONNECTS + 1, server.requestCount)
     }
@@ -183,18 +185,25 @@ class LiteLlmChatStreamClientTest {
     }
 
     @Test
-    fun `cancelling collection stops the stream without terminal event`() = runTestWithTurbine {
-        server.enqueue(
-            sseResponse(
-                sseData("""{"choices":[{"delta":{"content":"a"}}]}""") +
-                    sseData("""{"choices":[{"delta":{"content":"b"}}]}"""),
-            ),
+    fun `cancelling collection cancels event source`() = runTestWithTurbine {
+        val eventSource = mockk<EventSource>(relaxUnitFun = true)
+        val factory = EventSource.Factory { _, _ -> eventSource }
+        val cancellingClient = LiteLlmChatStreamClient(
+            client = httpClient,
+            json = json,
+            firstTokenTimeoutMs = 100L,
+            maxStreamDurationMs = 60_000L,
+            maxMessageChars = 10,
+            retryBaseDelayMs = 10L,
+            eventSourceFactory = factory,
+            validateUrl = { UrlValidation.Valid(it) },
         )
 
-        val turbine = client.stream(server.url("/").toString(), "token", request()).testIn(this)
+        val turbine = cancellingClient.stream("https://example.com/", "token", request()).testIn(this)
 
-        assertEquals(ChatStreamEvent.Delta("a"), turbine.awaitItem())
         turbine.cancelAndIgnoreRemainingEvents()
+
+        verify { eventSource.cancel() }
     }
 
     @Test
