@@ -22,7 +22,6 @@
     <string name="dashboard_latency">%1$d ms</string>
     <string name="dashboard_captured_now">Just now</string>
     <string name="dashboard_captured_minutes">Updated %1$d min ago</string>
-    <string name="dashboard_captured_hours">Updated %1$d h ago</string>
     <string name="dashboard_captured_stale_minutes">Stale, %1$d min</string>
 
     <string name="dashboard_empty_title">No services configured yet</string>

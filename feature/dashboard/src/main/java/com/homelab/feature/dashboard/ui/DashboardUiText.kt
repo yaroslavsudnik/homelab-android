@@ -82,7 +82,6 @@ internal object DashboardUiText {
         val capturedAt = capturedAtEpochMs ?: return null
         val elapsedMs = (nowEpochMs - capturedAt).coerceAtLeast(0L)
         val elapsedMinutes = elapsedMs / MILLIS_PER_MINUTE
-        val elapsedHours = elapsedMs / MILLIS_PER_HOUR
         return when {
             elapsedMs >= DashboardLimits.STALE_AFTER_MS -> MetadataLabel(
                 R.string.dashboard_captured_stale_minutes,
@@ -90,17 +89,12 @@ internal object DashboardUiText {
             )
 
             elapsedMinutes < 1L -> MetadataLabel(R.string.dashboard_captured_now)
-            elapsedHours < 1L -> MetadataLabel(
-                R.string.dashboard_captured_minutes,
-                elapsedMinutes.toInt(),
-            )
 
-            else -> MetadataLabel(R.string.dashboard_captured_hours, elapsedHours.toInt())
+            else -> MetadataLabel(R.string.dashboard_captured_minutes, elapsedMinutes.toInt())
         }
     }
 
     private const val MILLIS_PER_MINUTE = 60_000L
-    private const val MILLIS_PER_HOUR = 3_600_000L
 }
 
 /** A string resource with its formatting arguments. */
