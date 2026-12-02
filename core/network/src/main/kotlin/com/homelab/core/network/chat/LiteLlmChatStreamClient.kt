@@ -38,10 +38,23 @@ import okhttp3.sse.EventSources
  * raw JSON and `data:` lines never leave this module.
  */
 @Singleton
-class LiteLlmChatStreamClient @Inject constructor(
-    @Sse private val client: OkHttpClient,
+class LiteLlmChatStreamClient internal constructor(
+    private val client: OkHttpClient,
     private val json: Json,
+    private val firstTokenTimeoutMs: Long,
+    private val maxStreamDurationMs: Long,
+    private val maxMessageChars: Int = ChatLimits.MAX_MESSAGE_CHARS,
+    private val retryBaseDelayMs: Long = ChatLimits.RETRY_BASE_DELAY_MS,
+    private val validateUrl: (String) -> UrlValidation = { HttpsUrlValidator.validate(it) },
 ) {
+
+    @Inject
+    constructor(@Sse client: OkHttpClient, json: Json) : this(
+        client,
+        json,
+        ChatLimits.FIRST_TOKEN_TIMEOUT_MS,
+        ChatLimits.MAX_STREAM_DURATION_MS,
+    )
 
     fun stream(
         baseUrl: String,
@@ -56,7 +69,7 @@ class LiteLlmChatStreamClient @Inject constructor(
             }
         }
 
-        val validation = HttpsUrlValidator.validate(baseUrl)
+        val validation = validateUrl(baseUrl)
         if (validation is UrlValidation.Invalid) {
             trySend(ChatStreamEvent.Failed(ConnectionFailure.InvalidUrl(validation.reason)))
             close()
@@ -93,7 +106,7 @@ class LiteLlmChatStreamClient @Inject constructor(
         fun startWatchdogs(eventSource: EventSource) {
             firstTokenJob?.cancel()
             firstTokenJob = launch {
-                delay(ChatLimits.FIRST_TOKEN_TIMEOUT_MS)
+                delay(firstTokenTimeoutMs)
                 if (!completed) {
                     currentEventSource?.cancel()
                     emitTerminal(ChatStreamEvent.Failed(ConnectionFailure.Timeout))
@@ -101,7 +114,7 @@ class LiteLlmChatStreamClient @Inject constructor(
             }
             if (maxDurationJob == null) {
                 maxDurationJob = launch {
-                    delay(ChatLimits.MAX_STREAM_DURATION_MS)
+                    delay(maxStreamDurationMs)
                     if (!completed) {
                         currentEventSource?.cancel()
                         emitTerminal(ChatStreamEvent.Completed(ChatFinishReason.UNKNOWN, truncated = true))
@@ -136,8 +149,8 @@ class LiteLlmChatStreamClient @Inject constructor(
                     val choice = chunk.choices.firstOrNull() ?: return
 
                     if (choice.finishReason != null) {
-                        val (reason, _) = mapFinishReason(choice.finishReason)
-                        emitTerminal(ChatStreamEvent.Completed(reason, truncated))
+                        val (reason, reasonTruncated) = mapFinishReason(choice.finishReason)
+                        emitTerminal(ChatStreamEvent.Completed(reason, truncated || reasonTruncated))
                         eventSource.cancel()
                         return
                     }
@@ -148,7 +161,7 @@ class LiteLlmChatStreamClient @Inject constructor(
                     firstTokenReceived = true
                     firstTokenJob?.cancel()
 
-                    val remaining = ChatLimits.MAX_MESSAGE_CHARS - charsEmitted
+                    val remaining = maxMessageChars - charsEmitted
                     if (remaining <= 0) {
                         truncated = true
                         return
@@ -220,12 +233,7 @@ class LiteLlmChatStreamClient @Inject constructor(
                 }
                 AttemptResult.Retryable -> {
                     if (reconnectsUsed >= ChatLimits.MAX_RECONNECTS) {
-                        val lastFailure = if (currentEventSource != null) {
-                            ChatStreamEvent.Failed(ConnectionFailure.Timeout)
-                        } else {
-                            ChatStreamEvent.Failed(ConnectionFailure.Network)
-                        }
-                        emitTerminal(lastFailure)
+                        emitTerminal(ChatStreamEvent.Failed(ConnectionFailure.Timeout))
                         break
                     }
                     reconnectsUsed++
@@ -266,7 +274,7 @@ class LiteLlmChatStreamClient @Inject constructor(
     }
 
     private fun retryDelay(attempt: Int): Long {
-        val exponential = ChatLimits.RETRY_BASE_DELAY_MS * ChatLimits.RETRY_MULTIPLIER.pow(attempt - 1)
+        val exponential = retryBaseDelayMs * ChatLimits.RETRY_MULTIPLIER.pow(attempt - 1)
         val jitter = exponential * ChatLimits.RETRY_JITTER_RATIO * (Random.Default.nextDouble() * 2 - 1)
         return (exponential + jitter).toLong().coerceAtLeast(0)
     }
