@@ -22,6 +22,8 @@ dependencies {
 
     implementation(libs.orbit.viewmodel)
 
+    implementation(libs.androidx.compose.material.icons.extended)
+
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)

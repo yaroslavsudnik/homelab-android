@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">Dashboard</string>
+    <string name="dashboard_demo_chip">DEMO</string>
+    <string name="dashboard_refreshing">Updating</string>
+
+    <string name="dashboard_litellm_title">LiteLLM</string>
+    <string name="dashboard_adguard_title">AdGuardHome</string>
+
+    <string name="dashboard_status_idle">Not connected</string>
+    <string name="dashboard_status_checking">Checking</string>
+    <string name="dashboard_status_connected">Connected</string>
+    <string name="dashboard_status_degraded">Service unavailable</string>
+    <string name="dashboard_status_error">Error</string>
+
+    <string name="dashboard_retry">Retry</string>
+    <string name="dashboard_key_unverified">Key not verified</string>
+    <string name="dashboard_adguard_version">Version %1$s</string>
+    <string name="dashboard_protection_on">Protection on</string>
+    <string name="dashboard_protection_off">Protection off</string>
+
+    <string name="dashboard_latency">%1$d ms</string>
+    <string name="dashboard_captured_now">Just now</string>
+    <string name="dashboard_captured_minutes">Updated %1$d min ago</string>
+    <string name="dashboard_captured_hours">Updated %1$d h ago</string>
+    <string name="dashboard_captured_stale_minutes">Stale, %1$d min</string>
+
+    <string name="dashboard_empty_title">No services configured yet</string>
+    <string name="dashboard_empty_supporting">Add the https address of LiteLLM or AdGuardHome to see their health here.</string>
+    <string name="dashboard_empty_action">Configure connection</string>
+
+    <string name="dashboard_offline_message">No internet connection</string>
+
+    <string name="dashboard_error_invalid_url">Wrong Base URL</string>
+    <string name="dashboard_error_missing_credentials">Enter credentials first</string>
+    <string name="dashboard_error_unauthorized">Wrong credentials</string>
+    <string name="dashboard_error_forbidden">Access denied</string>
+    <string name="dashboard_error_not_found">Wrong Base URL</string>
+    <string name="dashboard_error_rate_limited">Too many requests, try again later</string>
+    <string name="dashboard_error_server">Service unavailable (%1$d)</string>
+    <string name="dashboard_error_timeout">Request timed out</string>
+    <string name="dashboard_error_network">Network unreachable</string>
+    <string name="dashboard_error_unknown">Unexpected response (%1$d)</string>
+</resources>
