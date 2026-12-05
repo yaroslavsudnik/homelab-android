@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="chat_conversations_limit">Conversation limit reached</string>
+    <string name="chat_conversations_open">Open conversations</string>
+    <string name="chat_conversations_title">Conversations</string>
+    <string name="chat_conversations_empty">No conversations yet</string>
+    <string name="chat_conversations_new">New conversation</string>
+    <string name="chat_conversation_untitled">New conversation</string>
+    <string name="chat_conversation_delete">Delete conversation</string>
+    <string name="chat_conversation_streaming">Answer is streaming</string>
 
     <string name="chat_empty_title">No messages yet</string>
     <string name="chat_empty_hint">Ask the model anything to start the conversation</string>

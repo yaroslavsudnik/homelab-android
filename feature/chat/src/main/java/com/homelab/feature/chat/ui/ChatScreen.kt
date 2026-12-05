@@ -50,6 +50,8 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val lastIndex = messages.lastIndex
     val lastTextLength = messages.lastOrNull()?.text?.length ?: 0
+    val title = state.activeConversation?.title
+        ?: stringResource(R.string.chat_conversation_untitled)
 
     // A new message is revealed with an animation; streamed deltas follow instantly.
     LaunchedEffect(state.activeConversationId, lastIndex) {
@@ -61,6 +63,12 @@ fun ChatScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        topBar = {
+            ChatTopBar(
+                title = title,
+                onOpenConversations = { onIntent(ChatIntent.OpenConversations) },
+            )
+        },
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
@@ -105,6 +113,25 @@ fun ChatScreen(
                 onStop = { onIntent(ChatIntent.Stop) },
             )
         }
+    }
+
+    // The sheet is rendered above the scaffold and is fully driven by the state.
+    if (state.isConversationsSheetOpen) {
+        ConversationsSheet(
+            conversations = state.conversations,
+            activeConversationId = state.activeConversationId,
+            activeStreamConversationId = state.activeStreamConversationId,
+            onSelect = { id ->
+                onIntent(ChatIntent.SelectConversation(id))
+                onIntent(ChatIntent.DismissConversations)
+            },
+            onDelete = { id -> onIntent(ChatIntent.DeleteConversation(id)) },
+            onNewConversation = {
+                onIntent(ChatIntent.NewConversation)
+                onIntent(ChatIntent.DismissConversations)
+            },
+            onDismiss = { onIntent(ChatIntent.DismissConversations) },
+        )
     }
 }
 
@@ -222,6 +249,43 @@ private fun ChatScreenStreamingPreview() {
                     ),
                 ),
                 streaming = true,
+            ),
+            onIntent = {},
+        )
+    }
+}
+
+@Preview(name = "Conversations sheet", showBackground = true)
+@Composable
+private fun ChatScreenConversationsPreview() {
+    val activeId = ConversationId("preview-active")
+    val streamingId = ConversationId("preview-streaming")
+    HomelabTheme {
+        ChatScreen(
+            state = ChatState(
+                demoMode = false,
+                isInitialLoading = false,
+                conversations = listOf(
+                    ConversationUi(
+                        id = activeId,
+                        title = "Restart home assistant",
+                        updatedAtEpochMs = PREVIEW_NOW_EPOCH_MS,
+                    ),
+                    ConversationUi(
+                        id = streamingId,
+                        title = "AdGuard statistics",
+                        updatedAtEpochMs = PREVIEW_NOW_EPOCH_MS,
+                    ),
+                    ConversationUi(
+                        id = ConversationId("preview-untitled"),
+                        updatedAtEpochMs = PREVIEW_NOW_EPOCH_MS,
+                    ),
+                ),
+                activeConversationId = activeId,
+                activeStreamConversationId = streamingId,
+                models = listOf("gpt-4o-mini"),
+                selectedModel = "gpt-4o-mini",
+                isConversationsSheetOpen = true,
             ),
             onIntent = {},
         )
