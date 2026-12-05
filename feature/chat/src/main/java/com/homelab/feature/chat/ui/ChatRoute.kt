@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.homelab.core.model.ServiceKind
 import com.homelab.core.navigation.AppNavigator
 import com.homelab.feature.chat.R
 import com.homelab.feature.chat.presentation.ChatSideEffect
@@ -52,7 +53,7 @@ fun ChatRoute(
     LaunchedEffect(viewModel, navigator, snackbarHostState) {
         viewModel.container.sideEffectFlow.collect { sideEffect ->
             when (sideEffect) {
-                ChatSideEffect.NavigateToConnection -> navigator.toConnection()
+                ChatSideEffect.NavigateToConnection -> navigator.toConnection(ServiceKind.LITELLM)
 
                 ChatSideEffect.ShowOfflineMessage -> snackbarHostState.showSnackbar(
                     message = context.getString(R.string.chat_offline_message),
