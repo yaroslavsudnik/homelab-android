@@ -515,6 +515,7 @@ class ChatViewModel @Inject constructor(
         id = id,
         role = role,
         text = text,
+        createdAtEpochMs = createdAtEpochMs,
         isStreaming = isStreaming,
         isTruncated = isTruncated,
         stopped = stopped,

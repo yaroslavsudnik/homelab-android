@@ -78,6 +78,7 @@ class ChatViewModelTest {
     fun `leaving the screen cancels the stream and marks the answer stopped`() = chatTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
+        clock.nowMs = 1_234L
 
         send(viewModel, "hello")
         awaitCondition("stream started") { repository.isStreamActive }
@@ -97,6 +98,7 @@ class ChatViewModelTest {
         assertTrue(message.stopped)
         assertFalse(message.isStreaming)
         assertEquals("par", message.text)
+        assertEquals(1_234L, message.createdAtEpochMs)
         assertEquals(1, repository.streamCalls)
     }
 

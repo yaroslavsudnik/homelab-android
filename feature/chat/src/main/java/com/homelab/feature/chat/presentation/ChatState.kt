@@ -54,6 +54,7 @@ data class ChatMessageUi(
     val id: String,
     val role: ChatRole,
     val text: String = "",
+    val createdAtEpochMs: Long,
     val isStreaming: Boolean = false,
     val isTruncated: Boolean = false,
     val stopped: Boolean = false,
