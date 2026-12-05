@@ -63,7 +63,7 @@ class ChatViewModelTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("hello"))
+        send(viewModel, "hello")
         awaitCondition("stream started") { repository.isStreamActive }
         repository.emit(ChatStreamEvent.Delta("he"))
         awaitCondition("delta applied") { assistantText() == "he" }
@@ -75,11 +75,37 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `leaving the screen cancels the stream and marks the answer stopped`() = chatTest {
+        val repository = FakeChatRepository()
+        val viewModel = startedViewModel(repository)
+
+        send(viewModel, "hello")
+        awaitCondition("stream started") { repository.isStreamActive }
+        repository.emit(ChatStreamEvent.Delta("par"))
+        awaitCondition("partial answer applied") { assistantText() == "par" }
+
+        viewModel.onStop()
+
+        awaitCondition("stream closed") { !repository.isStreamActive }
+        val state = awaitState("answer stopped") {
+            it.activeStreamConversationId == null &&
+                it.activeConversation?.messages?.lastOrNull()?.stopped == true
+        }
+        val message = state.activeConversation?.messages?.lastOrNull()
+            ?: fail<ChatMessageUi>("the conversation has no messages")
+        assertNull(state.activeStreamConversationId)
+        assertTrue(message.stopped)
+        assertFalse(message.isStreaming)
+        assertEquals("par", message.text)
+        assertEquals(1, repository.streamCalls)
+    }
+
+    @Test
     fun `a failure after the first token is terminal and never retried`() = chatTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("hello"))
+        send(viewModel, "hello")
         awaitCondition("stream started") { repository.isStreamActive }
         repository.emit(ChatStreamEvent.Delta("par"))
         awaitCondition("partial answer applied") { assistantText() == "par" }
@@ -105,7 +131,7 @@ class ChatViewModelTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("hello"))
+        send(viewModel, "hello")
         awaitCondition("stream started") { repository.isStreamActive }
         repository.emit(ChatStreamEvent.Failed(ConnectionFailure.ServerError(503)))
         awaitCondition("stream settled") {
@@ -145,7 +171,7 @@ class ChatViewModelTest {
         val viewModel = startedViewModel(repository)
         val effects = collectEffects(viewModel)
 
-        viewModel.onIntent(ChatIntent.Send("first"))
+        send(viewModel, "first")
         awaitCondition("stream started") { repository.isStreamActive }
         val owner = viewModel.container.stateFlow.value.activeStreamConversationId
             ?: fail<ConversationId>("the stream has no owner")
@@ -155,7 +181,7 @@ class ChatViewModelTest {
             .activeConversationId
             ?: fail<ConversationId>("the new conversation is not active")
 
-        viewModel.onIntent(ChatIntent.Send("second"))
+        send(viewModel, "second")
         awaitCondition("busy effect") { effects.contains(ChatSideEffect.ShowStreamBusy) }
 
         assertEquals(1, repository.streamCalls)
@@ -173,7 +199,7 @@ class ChatViewModelTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("first"))
+        send(viewModel, "first")
         awaitCondition("stream started") { repository.isStreamActive }
         val owner = viewModel.container.stateFlow.value.activeStreamConversationId
             ?: fail<ConversationId>("the stream has no owner")
@@ -200,7 +226,7 @@ class ChatViewModelTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("first"))
+        send(viewModel, "first")
         awaitCondition("stream started") { repository.isStreamActive }
         val owner = viewModel.container.stateFlow.value.activeStreamConversationId
             ?: fail<ConversationId>("the stream has no owner")
@@ -218,7 +244,7 @@ class ChatViewModelTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("prompt"))
+        send(viewModel, "prompt")
         awaitCondition("stream started") { repository.isStreamActive }
 
         clock.nowMs = 0L
@@ -248,7 +274,7 @@ class ChatViewModelTest {
         val repository = FakeChatRepository()
         val viewModel = startedViewModel(repository)
 
-        viewModel.onIntent(ChatIntent.Send("a".repeat(ChatLimits.TITLE_MAX_CHARS * 2)))
+        send(viewModel, "a".repeat(ChatLimits.TITLE_MAX_CHARS * 2))
         val conversation = awaitState("title applied") { it.activeConversation?.title != null }
             .activeConversation
             ?: fail<ConversationUi>("the conversation is not active")
@@ -260,7 +286,7 @@ class ChatViewModelTest {
         repository.emit(ChatStreamEvent.Completed(ChatFinishReason.STOP, truncated = false))
         awaitState("answer applied") { it.activeStreamConversationId == null }
 
-        viewModel.onIntent(ChatIntent.Send("second prompt"))
+        send(viewModel, "second prompt")
         awaitState("title is kept") { it.activeConversation?.title == conversation.title }
     }
 
@@ -271,7 +297,7 @@ class ChatViewModelTest {
 
         val rounds = ChatLimits.MAX_HISTORY_MESSAGES / 2 + 1
         repeat(rounds) { index ->
-            viewModel.onIntent(ChatIntent.Send("prompt-$index"))
+            send(viewModel, "prompt-$index")
             awaitCondition("stream #$index claimed") {
                 viewModel.container.stateFlow.value.activeStreamConversationId != null
             }
@@ -285,6 +311,13 @@ class ChatViewModelTest {
             ?: fail<ConversationUi>("the conversation is not active")
         assertEquals(ChatLimits.MAX_HISTORY_MESSAGES, conversation.messages.size)
         assertFalse(conversation.messages.any { it.text == "prompt-0" })
+    }
+
+    /** Types the prompt and waits for the state, then sends the contract `Send` object. */
+    private fun TestScope.send(viewModel: ChatViewModel, text: String) {
+        viewModel.onIntent(ChatIntent.PromptChanged(text))
+        awaitState("prompt changed") { it.prompt == text.take(ChatLimits.PROMPT_MAX_CHARS) }
+        viewModel.onIntent(ChatIntent.Send)
     }
 
     private fun TestScope.startedViewModel(repository: FakeChatRepository): ChatViewModel {

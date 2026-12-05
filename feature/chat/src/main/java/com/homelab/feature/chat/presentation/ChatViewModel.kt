@@ -12,6 +12,7 @@ import com.homelab.core.model.ConnectionFailure
 import com.homelab.core.model.ConversationId
 import com.homelab.core.network.ConnectionFailureMapper
 import com.homelab.core.network.chat.ChatModelsResult
+import com.homelab.feature.chat.R
 import com.homelab.feature.chat.domain.ChatIdFactory
 import com.homelab.feature.chat.domain.ChatRepository
 import com.homelab.feature.chat.domain.ChatStreamRequest
@@ -36,9 +37,10 @@ import org.orbitmvi.orbit.viewmodel.container
  * run at a time, and [streamOwnerValue] tracks it atomically, so switching conversations never
  * interrupts an answer while a prompt from another conversation is rejected as busy.
  *
- * The stream is bound to [viewModelScope], not to the screen lifecycle, so a background trip
- * does not lose the answer. Deltas are pushed to the state at most once per
- * [ChatLimits.STREAM_FLUSH_INTERVAL_MS] to keep recomposition cheap.
+ * The stream is bound to [viewModelScope] and cancelled by [onStop], which fixes the partial
+ * answer with `stopped = true`. Switching conversations inside the screen keeps it running.
+ * Deltas are pushed to the state at most once per [ChatLimits.STREAM_FLUSH_INTERVAL_MS] to keep
+ * recomposition cheap.
  */
 @HiltViewModel
 class ChatViewModel @Inject constructor(
@@ -81,38 +83,52 @@ class ChatViewModel @Inject constructor(
     }
 
     /** Lifecycle hook of `ON_START`: the model list is loaded once per entry. Idempotent. */
-    fun onStart() = onIntent(ChatIntent.OnStart)
+    fun onStart() {
+        loadModels(force = false)
+    }
 
     /**
-     * Lifecycle hook of `ON_STOP`: deliberately does not touch the stream, which is bound to
-     * [viewModelScope] and must survive a background trip.
+     * Lifecycle hook of `ON_STOP`: cancels the stream and the model load. The cancelled answer is
+     * fixed with `stopped = true`, which is different from a network failure. Idempotent.
      */
-    fun onStop() = onIntent(ChatIntent.OnStop)
+    fun onStop() {
+        modelsJob?.cancel()
+        modelsJob = null
+        stop()
+    }
 
     fun onIntent(intent: ChatIntent) {
         when (intent) {
-            ChatIntent.OnStart -> loadModels()
-            ChatIntent.OnStop -> Unit
+            ChatIntent.LoadModels -> loadModels(force = true)
+            is ChatIntent.SelectModel -> selectModel(intent.model)
+            is ChatIntent.PromptChanged -> promptChanged(intent.value)
+            ChatIntent.Send -> send()
+            ChatIntent.Stop -> stop()
+            ChatIntent.Retry -> retry()
             ChatIntent.NewConversation -> newConversation()
             is ChatIntent.SelectConversation -> selectConversation(intent.id)
             is ChatIntent.DeleteConversation -> deleteConversation(intent.id)
-            is ChatIntent.Send -> send(intent.text)
-            ChatIntent.Stop -> stop()
-            is ChatIntent.SelectModel -> selectModel(intent.model)
+            ChatIntent.OpenConversations -> setConversationsSheetOpen(true)
+            ChatIntent.DismissConversations -> setConversationsSheetOpen(false)
+            ChatIntent.OpenConnection -> this.intent {
+                postSideEffect(ChatSideEffect.NavigateToConnection)
+            }
         }
     }
 
-    private fun loadModels() {
+    private fun loadModels(force: Boolean) {
         if (modelsJob?.isActive == true) return
-        // An empty list after a failure is retryable, a loaded list is not re-fetched.
-        if (container.stateFlow.value.models.isNotEmpty()) return
+        // An empty list after a failure is retryable, a loaded list is not re-fetched on entry.
+        if (!force && container.stateFlow.value.models.isNotEmpty()) return
         modelsJob = viewModelScope.launch(dispatchers.default) {
-            intent { reduce { state.copy(isInitialLoading = true) } }
+            intent { reduce { state.copy(isModelsLoading = true) } }
             when (val result = repository.listModels()) {
                 is ChatModelsResult.Success -> intent {
                     reduce {
                         state.copy(
                             isInitialLoading = false,
+                            isModelsLoading = false,
+                            isOffline = false,
                             models = result.models,
                             selectedModel = state.selectedModel
                                 ?.takeIf { it in result.models }
@@ -123,18 +139,50 @@ class ChatViewModel @Inject constructor(
                 }
 
                 is ChatModelsResult.Failure -> intent {
-                    reduce { state.copy(isInitialLoading = false, modelsFailure = result.failure) }
-                    postSideEffect(ChatSideEffect.ShowError(result.failure))
+                    val wasOffline = state.isOffline
+                    val offline = result.failure.isOffline()
+                    reduce {
+                        state.copy(
+                            isInitialLoading = false,
+                            isModelsLoading = false,
+                            isOffline = offline,
+                            modelsFailure = result.failure,
+                        )
+                    }
+                    // Exactly one snackbar per transition into offline, not one per attempt.
+                    if (offline && !wasOffline) {
+                        postSideEffect(ChatSideEffect.ShowOfflineMessage)
+                    }
                 }
             }
         }
     }
 
+    private fun promptChanged(value: String) {
+        viewModelScope.launch(dispatchers.default) {
+            intent { reduce { state.copy(prompt = value.take(ChatLimits.PROMPT_MAX_CHARS)) } }
+        }
+    }
+
+    private fun setConversationsSheetOpen(open: Boolean) {
+        viewModelScope.launch(dispatchers.default) {
+            intent { reduce { state.copy(isConversationsSheetOpen = open) } }
+        }
+    }
+
     private fun newConversation() {
         viewModelScope.launch(dispatchers.default) {
-            conversationMutex.withLock {
-                activeConversationId = createConversationLocked()
-                publish()
+            val created = conversationMutex.withLock {
+                if (conversations.size >= ChatLimits.MAX_CONVERSATIONS) {
+                    false
+                } else {
+                    activeConversationId = createConversationLocked()
+                    publish()
+                    true
+                }
+            }
+            if (!created) {
+                intent { postSideEffect(ChatSideEffect.ShowMessage(R.string.chat_conversations_limit)) }
             }
         }
     }
@@ -179,8 +227,8 @@ class ChatViewModel @Inject constructor(
         }
     }
 
-    private fun send(rawText: String) {
-        val text = rawText.trim().take(ChatLimits.PROMPT_MAX_CHARS)
+    private fun send() {
+        val text = container.stateFlow.value.prompt.trim().take(ChatLimits.PROMPT_MAX_CHARS)
         if (text.isEmpty()) return
         val model = container.stateFlow.value.selectedModel ?: return
         viewModelScope.launch(dispatchers.default) {
@@ -189,8 +237,60 @@ class ChatViewModel @Inject constructor(
                 intent { postSideEffect(ChatSideEffect.ShowStreamBusy) }
                 return@launch
             }
+            // The composer is cleared only when the prompt actually went out.
+            intent { reduce { state.copy(prompt = "") } }
             startStream(plan)
         }
+    }
+
+    private fun retry() {
+        // Retry is forbidden while another answer is streaming.
+        if (streamOwner() != null) return
+        val model = container.stateFlow.value.selectedModel ?: return
+        viewModelScope.launch(dispatchers.default) {
+            val plan = conversationMutex.withLock { prepareRetryLocked(model) }
+            if (plan != null) startStream(plan)
+        }
+    }
+
+    /**
+     * Drops the failed assistant bubble and re-answers the last user prompt without duplicating it.
+     * Returns `null` when there is nothing to retry or another conversation owns the stream.
+     */
+    private suspend fun prepareRetryLocked(model: String): StreamPlan? {
+        val conversationId = activeConversationId ?: return null
+        val conversation = conversations[conversationId] ?: return null
+        val failedIndex = conversation.messages.indexOfLast {
+            it.role == ChatRole.ASSISTANT && it.failure != null
+        }
+        if (failedIndex < 0) return null
+        val hasUserPrompt = conversation.messages.take(failedIndex).any { it.role == ChatRole.USER }
+        if (!hasUserPrompt) return null
+        if (!claimStream(conversationId)) return null
+
+        val now = clock.millis()
+        val kept = conversation.messages.filterIndexed { index, _ -> index != failedIndex }
+        val assistantMessage = ChatMessage(
+            id = idFactory.newMessageId(),
+            role = ChatRole.ASSISTANT,
+            createdAtEpochMs = now,
+            isStreaming = true,
+        )
+        val updatedMessages = (kept + assistantMessage).takeLast(ChatLimits.MAX_HISTORY_MESSAGES)
+        conversations[conversationId] = conversation.copy(
+            messages = updatedMessages,
+            updatedAtEpochMs = now,
+        )
+        publish()
+        return StreamPlan(
+            conversationId = conversationId,
+            assistantMessageId = assistantMessage.id,
+            request = ChatStreamRequest(
+                model = model,
+                // The placeholder of the answer is not a part of the prompt.
+                messages = updatedMessages.filter { it.id != assistantMessage.id },
+            ),
+        )
     }
 
     /**
@@ -270,7 +370,6 @@ class ChatViewModel @Inject constructor(
                                 stopped = false,
                                 failure = event.failure,
                             )
-                            intent { postSideEffect(ChatSideEffect.ShowError(event.failure)) }
                         }
                     }
                 }
@@ -285,7 +384,6 @@ class ChatViewModel @Inject constructor(
                 withContext(NonCancellable) {
                     flushPending(plan, pending)
                     settle(plan = plan, truncated = false, stopped = false, failure = failure)
-                    intent { postSideEffect(ChatSideEffect.ShowError(failure)) }
                 }
             } finally {
                 releaseStream(plan.conversationId)
@@ -367,13 +465,8 @@ class ChatViewModel @Inject constructor(
 
     private fun streamOwner(): ConversationId? = synchronized(streamOwnerLock) { streamOwnerValue }
 
-    /** Creates a conversation, evicting the oldest idle one when the session cap is reached. */
+    /** Creates an empty conversation; the caller checks the session cap before calling it. */
     private fun createConversationLocked(): ConversationId {
-        if (conversations.size >= ChatLimits.MAX_CONVERSATIONS) {
-            val owner = streamOwner()
-            val evicted = conversations.keys.firstOrNull { it != owner && it != activeConversationId }
-            if (evicted != null) conversations.remove(evicted)
-        }
         val now = clock.millis()
         val id = idFactory.newConversationId()
         conversations[id] = ChatConversation(
@@ -387,8 +480,13 @@ class ChatViewModel @Inject constructor(
     private fun ensureActiveConversationLocked(): ConversationId {
         val current = activeConversationId
         if (current != null && conversations.containsKey(current)) return current
+        // A send with no active conversation reuses the freshest one, so the cap is never exceeded.
+        conversations.keys.lastOrNull()?.let { return it }
         return createConversationLocked()
     }
+
+    private fun ConnectionFailure.isOffline(): Boolean =
+        this is ConnectionFailure.Network || this is ConnectionFailure.Timeout
 
     private suspend fun publish() {
         val owner = streamOwner()

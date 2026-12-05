@@ -1,6 +1,5 @@
 package com.homelab.feature.chat.data
 
-import com.homelab.core.datastore.contract.SettingsRepository
 import com.homelab.core.model.ChatFinishReason
 import com.homelab.core.model.ChatLimits
 import com.homelab.core.model.ChatMessage
@@ -9,10 +8,7 @@ import com.homelab.core.model.ChatStreamEvent
 import com.homelab.core.model.ConnectionLimits
 import com.homelab.core.network.chat.ChatModelsResult
 import com.homelab.feature.chat.domain.ChatStreamRequest
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -22,13 +18,9 @@ import org.junit.jupiter.api.Test
 
 class DemoChatRepositoryTest {
 
-    private val settings = mockk<SettingsRepository>().apply {
-        every { demoMode } returns flowOf(true)
-    }
-
-    // The only dependency is SettingsRepository: no SecretStore and no network client can be
-    // reached from the demo source, so a demo session makes zero network calls.
-    private val repository = DemoChatRepository(settings)
+    // The demo source has no dependencies at all: no SecretStore and no network client can be
+    // reached from it, so a demo session makes zero network calls.
+    private val repository = DemoChatRepository()
 
     @Test
     fun `returns the fixed model list without any delay`() = runTest {
@@ -67,7 +59,7 @@ class DemoChatRepositoryTest {
     }
 
     @Test
-    fun `exposes the demo flag from settings`() = runTest {
+    fun `exposes the demo flag as always on`() = runTest {
         assertEquals(true, repository.demoMode.first())
     }
 

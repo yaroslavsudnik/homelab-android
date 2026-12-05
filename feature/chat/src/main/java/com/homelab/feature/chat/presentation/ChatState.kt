@@ -18,13 +18,18 @@ import com.homelab.core.model.ConversationId
 data class ChatState(
     val demoMode: Boolean = true,
     val isInitialLoading: Boolean = true,
-    val models: List<String> = emptyList(),
-    val selectedModel: String? = null,
-    val modelsFailure: ConnectionFailure? = null,
+    val isOffline: Boolean = false,
+    val configured: Boolean = false,
     val conversations: List<ConversationUi> = emptyList(),
     val activeConversationId: ConversationId? = null,
+    val models: List<String> = emptyList(),
+    val selectedModel: String? = null,
+    val isModelsLoading: Boolean = false,
+    val modelsFailure: ConnectionFailure? = null,
+    val prompt: String = "",
     /** The only conversation that streams right now; `null` when the chat is idle. */
     val activeStreamConversationId: ConversationId? = null,
+    val isConversationsSheetOpen: Boolean = false,
 ) {
     val activeConversation: ConversationUi?
         get() = conversations.firstOrNull { it.id == activeConversationId }

@@ -1,6 +1,5 @@
 package com.homelab.feature.chat.data
 
-import com.homelab.core.datastore.contract.SettingsRepository
 import com.homelab.core.model.ChatFinishReason
 import com.homelab.core.model.ChatLimits
 import com.homelab.core.model.ChatRole
@@ -14,17 +13,16 @@ import javax.inject.Singleton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Demo mode: a fixed model list and an echo stream. No credentials are read and no network
  * call is ever made, so the chat works right after a fresh clone.
  */
 @Singleton
-class DemoChatRepository @Inject constructor(
-    private val settings: SettingsRepository,
-) : ChatRepository {
+class DemoChatRepository @Inject constructor() : ChatRepository {
 
-    override val demoMode: Flow<Boolean> = settings.demoMode
+    override val demoMode: Flow<Boolean> = flowOf(true)
 
     override suspend fun listModels(): ChatModelsResult = ChatModelsResult.Success(DEMO_MODELS)
 
