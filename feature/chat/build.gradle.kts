@@ -1,5 +1,6 @@
 plugins {
     id("homelab.android.library")
+    id("homelab.android.compose")
     id("homelab.android.hilt")
 }
 
@@ -12,4 +13,8 @@ dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:datastore"))
     implementation(project(":core:network"))
+
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+    implementation(libs.orbit.viewmodel)
 }
