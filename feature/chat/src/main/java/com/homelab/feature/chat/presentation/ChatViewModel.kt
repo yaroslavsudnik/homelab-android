@@ -17,7 +17,6 @@ import com.homelab.feature.chat.domain.ChatRepository
 import com.homelab.feature.chat.domain.ChatStreamRequest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -34,7 +33,7 @@ import org.orbitmvi.orbit.viewmodel.container
  *
  * Conversations live in memory for the session only: [conversations] is the single source of
  * truth and the screen receives an immutable copy through [ChatState]. Exactly one stream may
- * run at a time, and [streamOwner] tracks it atomically, so switching conversations never
+ * run at a time, and [streamOwnerValue] tracks it atomically, so switching conversations never
  * interrupts an answer while a prompt from another conversation is rejected as busy.
  *
  * The stream is bound to [viewModelScope], not to the screen lifecycle, so a background trip
@@ -56,8 +55,14 @@ class ChatViewModel @Inject constructor(
     /** Guards [conversations] and [activeConversationId]: they are touched from several coroutines. */
     private val conversationMutex = Mutex()
 
-    /** The only conversation that may stream right now; `null` when the chat is idle. */
-    private val streamOwner = AtomicReference<ConversationId?>(null)
+    /**
+     * The only conversation that may stream right now; `null` when the chat is idle.
+     * [ConversationId] is a value class, so ownership is compared by value under a lock instead
+     * of a reference CAS.
+     */
+    private val streamOwnerLock = Any()
+
+    private var streamOwnerValue: ConversationId? = null
 
     @Volatile
     private var activeConversationId: ConversationId? = null
@@ -150,7 +155,7 @@ class ChatViewModel @Inject constructor(
             conversationMutex.withLock {
                 if (conversations.remove(id) == null) return@withLock
                 // Deleting the streaming conversation cancels its stream.
-                if (streamOwner.compareAndSet(id, null)) streamJob?.cancel()
+                if (releaseStream(id)) streamJob?.cancel()
                 if (activeConversationId == id) {
                     activeConversationId = conversations.keys.lastOrNull()
                 }
@@ -167,7 +172,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun stop() {
-        if (streamOwner.getAndSet(null) == null) return
+        if (!clearStream()) return
         streamJob?.cancel()
         viewModelScope.launch(dispatchers.default) {
             conversationMutex.withLock { publish() }
@@ -195,7 +200,7 @@ class ChatViewModel @Inject constructor(
     private suspend fun prepareStreamLocked(text: String, model: String): StreamPlan? {
         val conversationId = ensureActiveConversationLocked()
         activeConversationId = conversationId
-        if (!streamOwner.compareAndSet(null, conversationId)) return null
+        if (!claimStream(conversationId)) return null
 
         val now = clock.millis()
         val conversation = conversations.getValue(conversationId)
@@ -283,7 +288,7 @@ class ChatViewModel @Inject constructor(
                     intent { postSideEffect(ChatSideEffect.ShowError(failure)) }
                 }
             } finally {
-                streamOwner.compareAndSet(plan.conversationId, null)
+                releaseStream(plan.conversationId)
                 withContext(NonCancellable) { conversationMutex.withLock { publish() } }
             }
         }
@@ -336,10 +341,36 @@ class ChatViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Claims the single stream slot; `false` when another conversation already owns it.
+     * The critical section never suspends.
+     */
+    private fun claimStream(id: ConversationId): Boolean = synchronized(streamOwnerLock) {
+        if (streamOwnerValue != null) return false
+        streamOwnerValue = id
+        true
+    }
+
+    /** Releases the slot only when it belongs to [id]; the ownership check is by value. */
+    private fun releaseStream(id: ConversationId): Boolean = synchronized(streamOwnerLock) {
+        if (streamOwnerValue != id) return false
+        streamOwnerValue = null
+        true
+    }
+
+    /** Drops any owner; `false` when the chat was already idle. */
+    private fun clearStream(): Boolean = synchronized(streamOwnerLock) {
+        if (streamOwnerValue == null) return false
+        streamOwnerValue = null
+        true
+    }
+
+    private fun streamOwner(): ConversationId? = synchronized(streamOwnerLock) { streamOwnerValue }
+
     /** Creates a conversation, evicting the oldest idle one when the session cap is reached. */
     private fun createConversationLocked(): ConversationId {
         if (conversations.size >= ChatLimits.MAX_CONVERSATIONS) {
-            val owner = streamOwner.get()
+            val owner = streamOwner()
             val evicted = conversations.keys.firstOrNull { it != owner && it != activeConversationId }
             if (evicted != null) conversations.remove(evicted)
         }
@@ -360,7 +391,7 @@ class ChatViewModel @Inject constructor(
     }
 
     private suspend fun publish() {
-        val owner = streamOwner.get()
+        val owner = streamOwner()
         val items = conversations.values.map { it.toUi(isStreaming = it.id == owner) }
         val activeId = activeConversationId
         intent {
