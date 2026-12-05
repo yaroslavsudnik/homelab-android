@@ -15,6 +15,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":feature:chat"))
     implementation(project(":feature:connection"))
     implementation(project(":feature:dashboard"))
     implementation(project(":core:navigation"))
