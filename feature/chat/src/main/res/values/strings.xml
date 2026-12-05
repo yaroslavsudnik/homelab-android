@@ -11,11 +11,19 @@
 
     <string name="chat_empty_title">No messages yet</string>
     <string name="chat_empty_hint">Ask the model anything to start the conversation</string>
+    <string name="chat_suggestion_status">Show the status of my services</string>
+    <string name="chat_suggestion_adguard">Summarize today\'s AdGuard stats</string>
+    <string name="chat_suggestion_restart">How do I restart a container?</string>
+    <string name="chat_open_connection">Set up the connection</string>
+    <string name="chat_demo_chip">DEMO</string>
+    <string name="chat_models_loading">Loading models…</string>
+    <string name="chat_model_placeholder">Select a model</string>
     <string name="chat_message_typing">Assistant is typing…</string>
     <string name="chat_message_failed">The answer failed</string>
     <string name="chat_message_stopped">Generation stopped</string>
     <string name="chat_message_truncated">Answer truncated</string>
     <string name="chat_retry">Retry</string>
+    <string name="chat_error_code">Code %1$d</string>
     <string name="chat_composer_placeholder">Message the model</string>
     <string name="chat_prompt_counter">%1$d / %2$d</string>
     <string name="chat_send">Send</string>

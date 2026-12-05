@@ -1,33 +1,43 @@
 package com.homelab.feature.chat.ui
 
 import android.content.res.Configuration
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.homelab.core.designsystem.theme.AppRadius
+import com.homelab.core.designsystem.theme.AppSize
 import com.homelab.core.designsystem.theme.AppSpacing
 import com.homelab.core.designsystem.theme.HomelabTheme
 import com.homelab.core.model.ChatRole
+import com.homelab.core.model.ConnectionFailure
 import com.homelab.core.model.ConversationId
 import com.homelab.feature.chat.R
 import com.homelab.feature.chat.presentation.ChatIntent
@@ -38,7 +48,8 @@ import com.homelab.feature.chat.presentation.ConversationUi
 /**
  * Stateless chat screen: it renders [state] and reports user actions through [onIntent].
  * No ViewModel, repository or literal user-facing string lives here — only theme tokens and
- * string resources. The list follows the last message as it streams.
+ * string resources. The list follows the last message as it streams, [listState] is owned by the
+ * caller so the scroll position survives recomposition, [nowEpochMs] is the clock of the labels.
  */
 @Composable
 fun ChatScreen(
@@ -46,9 +57,10 @@ fun ChatScreen(
     onIntent: (ChatIntent) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    listState: LazyListState = rememberLazyListState(),
+    nowEpochMs: Long = System.currentTimeMillis(),
 ) {
     val messages = state.activeConversation?.messages.orEmpty()
-    val listState = rememberLazyListState()
     val lastIndex = messages.lastIndex
     val lastTextLength = messages.lastOrNull()?.text?.length ?: 0
     val title = state.activeConversation?.title
@@ -79,39 +91,74 @@ fun ChatScreen(
                 .fillMaxSize()
                 .imePadding(),
         ) {
-            if (ChatUiText.isEmpty(state)) {
-                EmptyConversation(
-                    failureRes = ChatUiText.modelsErrorRes(state),
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentPadding = PaddingValues(
-                        horizontal = AppSpacing.l,
-                        vertical = AppSpacing.m,
+            if (state.demoMode) {
+                DemoChip(
+                    modifier = Modifier.padding(
+                        start = AppSpacing.l,
+                        top = AppSpacing.s,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(AppSpacing.s),
-                ) {
-                    items(
-                        items = messages,
-                        key = { message -> message.id },
-                        contentType = { message -> message.role },
-                    ) { message ->
-                        ChatMessageBubble(
-                            message = message,
-                            onRetry = { onIntent(ChatIntent.Retry) },
-                        )
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    // The demo answers are fake: the whole feed is dimmed to say so.
+                    .alpha(if (state.demoMode) DEMO_DIMMED_ALPHA else 1f),
+            ) {
+                when {
+                    state.isInitialLoading -> LoadingModels(modifier = Modifier.fillMaxSize())
+
+                    ChatUiText.isEmpty(state) -> EmptyConversation(
+                        failure = state.modelsFailure,
+                        isOffline = state.isOffline,
+                        onSuggestion = { text -> onIntent(ChatIntent.PromptChanged(text)) },
+                        onOpenConnection = { onIntent(ChatIntent.OpenConnection) },
+                        onRetryModels = { onIntent(ChatIntent.LoadModels) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    else -> LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            horizontal = AppSpacing.l,
+                            vertical = AppSpacing.m,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(AppSpacing.s),
+                    ) {
+                        items(
+                            items = messages,
+                            key = { message -> message.id },
+                            contentType = { message -> message.role },
+                        ) { message ->
+                            ChatMessageBubble(
+                                message = message,
+                                onRetry = { onIntent(ChatIntent.Retry) },
+                            )
+                        }
                     }
                 }
             }
+            if (ChatUiText.isStreamingElsewhere(state)) {
+                Text(
+                    text = stringResource(R.string.chat_stream_busy),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = AppSpacing.l),
+                )
+            }
+            ChatModelSelector(
+                models = state.models,
+                selectedModel = state.selectedModel,
+                onModelSelected = { model -> onIntent(ChatIntent.SelectModel(model)) },
+                modifier = Modifier.padding(horizontal = AppSpacing.l),
+            )
             ChatComposer(
                 prompt = state.prompt,
                 streaming = state.isStreaming,
-                sendEnabled = state.selectedModel != null,
+                sendEnabled = ChatUiText.canSend(state),
                 onPromptChange = { value -> onIntent(ChatIntent.PromptChanged(value)) },
                 onSend = { onIntent(ChatIntent.Send) },
                 onStop = { onIntent(ChatIntent.Stop) },
@@ -140,14 +187,57 @@ fun ChatScreen(
 }
 
 @Composable
+private fun DemoChip(modifier: Modifier = Modifier) {
+    AssistChip(
+        onClick = {},
+        modifier = modifier.defaultMinSize(minHeight = AppSize.chipMinHeight),
+        label = {
+            Text(
+                text = stringResource(R.string.chat_demo_chip),
+                style = MaterialTheme.typography.labelSmall,
+            )
+        },
+    )
+}
+
+@Composable
+private fun LoadingModels(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.s),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(AppSize.minTouchTarget),
+                strokeWidth = AppSize.progressStroke,
+            )
+            Text(
+                text = stringResource(R.string.chat_models_loading),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Empty conversation: the onboarding hint, three prompt suggestions, the connection CTA and the
+ * typed reason of a failed model list with its own retry.
+ */
+@Composable
 private fun EmptyConversation(
-    @StringRes failureRes: Int?,
+    failure: ConnectionFailure?,
+    isOffline: Boolean,
+    onSuggestion: (String) -> Unit,
+    onOpenConnection: () -> Unit,
+    onRetryModels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AppSpacing.xl),
+        modifier = modifier.padding(horizontal = AppSpacing.xl),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -164,17 +254,72 @@ private fun EmptyConversation(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // A failed model load is the only reason the composer has nothing to send to.
-            if (failureRes != null) {
+            ChatUiText.suggestionRes().forEach { suggestionRes ->
+                val suggestion = stringResource(suggestionRes)
+                AssistChip(
+                    onClick = { onSuggestion(suggestion) },
+                    modifier = Modifier.defaultMinSize(minHeight = AppSize.minTouchTarget),
+                    label = {
+                        Text(
+                            text = suggestion,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    },
+                )
+            }
+            TextButton(
+                onClick = onOpenConnection,
+                modifier = Modifier.defaultMinSize(
+                    minWidth = AppSize.minTouchTarget,
+                    minHeight = AppSize.minTouchTarget,
+                ),
+                shape = RoundedCornerShape(AppRadius.button),
+            ) {
                 Text(
-                    text = stringResource(failureRes),
+                    text = stringResource(R.string.chat_open_connection),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+            // A failed model load is the only reason the composer has nothing to send to.
+            if (failure != null) {
+                Text(
+                    text = stringResource(
+                        if (isOffline) {
+                            R.string.chat_offline_message
+                        } else {
+                            ChatUiText.failureRes(failure)
+                        },
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
+                ChatUiText.failureCodeArg(failure)?.let { code ->
+                    Text(
+                        text = stringResource(R.string.chat_error_code, code),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                TextButton(
+                    onClick = onRetryModels,
+                    modifier = Modifier.defaultMinSize(
+                        minWidth = AppSize.minTouchTarget,
+                        minHeight = AppSize.minTouchTarget,
+                    ),
+                    shape = RoundedCornerShape(AppRadius.button),
+                ) {
+                    Text(
+                        text = stringResource(R.string.chat_retry),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
     }
 }
+
+/** Opacity of the feed while the demo repository answers instead of the real endpoint. */
+private const val DEMO_DIMMED_ALPHA = 0.72f
 
 private const val PREVIEW_NOW_EPOCH_MS = 1_700_000_000_000L
 
@@ -203,7 +348,11 @@ private fun previewState(
 @Composable
 private fun ChatScreenEmptyPreview() {
     HomelabTheme {
-        ChatScreen(state = previewState(messages = emptyList()), onIntent = {})
+        ChatScreen(
+            state = previewState(messages = emptyList()),
+            onIntent = {},
+            nowEpochMs = PREVIEW_NOW_EPOCH_MS,
+        )
     }
 }
 
@@ -234,6 +383,7 @@ private fun ChatScreenConversationPreview() {
                 ),
             ),
             onIntent = {},
+            nowEpochMs = PREVIEW_NOW_EPOCH_MS,
         )
     }
 }
@@ -266,6 +416,7 @@ private fun ChatScreenStreamingPreview() {
                 streaming = true,
             ),
             onIntent = {},
+            nowEpochMs = PREVIEW_NOW_EPOCH_MS,
         )
     }
 }
@@ -303,6 +454,7 @@ private fun ChatScreenConversationsPreview() {
                 isConversationsSheetOpen = true,
             ),
             onIntent = {},
+            nowEpochMs = PREVIEW_NOW_EPOCH_MS,
         )
     }
 }

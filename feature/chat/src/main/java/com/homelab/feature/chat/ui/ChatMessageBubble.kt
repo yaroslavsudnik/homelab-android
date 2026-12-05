@@ -62,14 +62,19 @@ internal fun ChatMessageBubble(
                 ),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
-                val bodyRes = ChatUiText.messageBodyRes(message)
+                val bodyRes = bodyRes(message)
                 when {
                     bodyRes == null -> MessageText(text = message.text)
-                    message.failure != null -> FailedBubble(textRes = bodyRes, onRetry = onRetry)
+                    message.failure != null -> FailedBubble(
+                        textRes = bodyRes,
+                        codeArg = ChatUiText.failureCodeArg(message.failure),
+                        onRetry = onRetry,
+                    )
+
                     else -> TypingBubble(textRes = bodyRes)
                 }
-                ChatUiText.messageCaptions(message).forEach { captionRes ->
-                    Caption(text = stringResource(captionRes))
+                ChatUiText.noticeRes(message)?.let { noticeRes ->
+                    Caption(text = stringResource(noticeRes))
                 }
             }
         }
@@ -84,6 +89,17 @@ private fun MessageText(text: String) {
     )
 }
 
+/**
+ * Body of a bubble that is not plain text: the typing placeholder of an empty stream or the typed
+ * reason of a failed answer. `null` when the bubble renders the answer text itself.
+ */
+@StringRes
+private fun bodyRes(message: ChatMessageUi): Int? = when {
+    message.isStreaming && message.text.isEmpty() -> R.string.chat_message_typing
+    message.failure != null -> ChatUiText.failureRes(message.failure)
+    else -> null
+}
+
 @Composable
 private fun TypingBubble(@StringRes textRes: Int) {
     Text(
@@ -94,12 +110,23 @@ private fun TypingBubble(@StringRes textRes: Int) {
 }
 
 @Composable
-private fun FailedBubble(@StringRes textRes: Int, onRetry: () -> Unit) {
+private fun FailedBubble(
+    @StringRes textRes: Int,
+    codeArg: Int?,
+    onRetry: () -> Unit,
+) {
     Text(
         text = stringResource(textRes),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onErrorContainer,
     )
+    if (codeArg != null) {
+        Text(
+            text = stringResource(R.string.chat_error_code, codeArg),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+    }
     TextButton(
         onClick = onRetry,
         modifier = Modifier.defaultMinSize(

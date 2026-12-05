@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test
 class ChatUiTextTest {
 
     @Test
-    fun `failure res is null without a failure`() {
-        assertNull(ChatUiText.failureRes(null))
+    fun `failure res falls back to the unknown reason without a failure`() {
+        assertEquals(R.string.chat_error_unknown, ChatUiText.failureRes(null))
     }
 
     @Test
@@ -66,34 +66,16 @@ class ChatUiTextTest {
     }
 
     @Test
-    fun `models error is null while the list is fine`() {
-        assertNull(ChatUiText.modelsErrorRes(ChatState()))
+    fun `failure code arg is null without a status`() {
+        assertNull(ChatUiText.failureCodeArg(null))
+        assertNull(ChatUiText.failureCodeArg(ConnectionFailure.Timeout))
+        assertNull(ChatUiText.failureCodeArg(ConnectionFailure.Unauthorized))
     }
 
     @Test
-    fun `models error collapses unreachable endpoint into the offline message`() {
-        assertEquals(
-            R.string.chat_offline_message,
-            ChatUiText.modelsErrorRes(
-                ChatState(isOffline = true, modelsFailure = ConnectionFailure.Network),
-            ),
-        )
-        assertEquals(
-            R.string.chat_offline_message,
-            ChatUiText.modelsErrorRes(
-                ChatState(isOffline = true, modelsFailure = ConnectionFailure.Timeout),
-            ),
-        )
-    }
-
-    @Test
-    fun `models error keeps the typed reason of a reachable endpoint`() {
-        assertEquals(
-            R.string.chat_error_server,
-            ChatUiText.modelsErrorRes(
-                ChatState(isOffline = false, modelsFailure = ConnectionFailure.ServerError(500)),
-            ),
-        )
+    fun `failure code arg carries the http status of the answer`() {
+        assertEquals(503, ChatUiText.failureCodeArg(ConnectionFailure.ServerError(503)))
+        assertEquals(418, ChatUiText.failureCodeArg(ConnectionFailure.Unknown(418)))
     }
 
     @Test
@@ -150,72 +132,112 @@ class ChatUiTextTest {
     }
 
     @Test
-    fun `message body is null for a plain answer`() {
-        assertNull(ChatUiText.messageBodyRes(message(role = ChatRole.ASSISTANT, text = "Hello")))
+    fun `send is disabled without a model`() {
+        assertFalse(ChatUiText.canSend(ChatState(isInitialLoading = false, prompt = "hello")))
     }
 
     @Test
-    fun `message body is the typing placeholder of an empty stream`() {
-        assertEquals(
-            R.string.chat_message_typing,
-            ChatUiText.messageBodyRes(
-                message(role = ChatRole.ASSISTANT, isStreaming = true),
+    fun `send is disabled for a blank prompt`() {
+        assertFalse(
+            ChatUiText.canSend(
+                ChatState(isInitialLoading = false, selectedModel = "gpt-4o-mini", prompt = "   "),
             ),
         )
     }
 
     @Test
-    fun `message body keeps the streamed text while tokens arrive`() {
-        assertNull(
-            ChatUiText.messageBodyRes(
-                message(role = ChatRole.ASSISTANT, text = "Partial", isStreaming = true),
+    fun `send is disabled while a stream is running`() {
+        val id = ConversationId("busy")
+        assertFalse(
+            ChatUiText.canSend(
+                ChatState(
+                    isInitialLoading = false,
+                    conversations = listOf(ConversationUi(id = id)),
+                    activeConversationId = id,
+                    activeStreamConversationId = id,
+                    selectedModel = "gpt-4o-mini",
+                    prompt = "hello",
+                ),
             ),
         )
     }
 
     @Test
-    fun `message body carries the typed failure of a failed answer`() {
-        assertEquals(
-            R.string.chat_error_rate_limited,
-            ChatUiText.messageBodyRes(
-                message(role = ChatRole.ASSISTANT, failure = ConnectionFailure.RateLimited),
+    fun `send is enabled for a ready idle chat`() {
+        assertTrue(
+            ChatUiText.canSend(
+                ChatState(isInitialLoading = false, selectedModel = "gpt-4o-mini", prompt = "hi"),
             ),
         )
     }
 
     @Test
-    fun `message captions are empty for a settled answer`() {
-        assertEquals(
-            emptyList<Int>(),
-            ChatUiText.messageCaptions(message(role = ChatRole.ASSISTANT, text = "Done")),
-        )
+    fun `stream is not elsewhere while the chat is idle`() {
+        assertFalse(ChatUiText.isStreamingElsewhere(ChatState(isInitialLoading = false)))
     }
 
     @Test
-    fun `message captions report a stopped generation`() {
-        assertEquals(
-            listOf(R.string.chat_message_stopped),
-            ChatUiText.messageCaptions(
-                message(role = ChatRole.ASSISTANT, text = "Part", stopped = true),
+    fun `stream is not elsewhere when the visible conversation owns it`() {
+        val id = ConversationId("owner")
+        assertFalse(
+            ChatUiText.isStreamingElsewhere(
+                ChatState(
+                    isInitialLoading = false,
+                    conversations = listOf(ConversationUi(id = id)),
+                    activeConversationId = id,
+                    activeStreamConversationId = id,
+                ),
             ),
         )
     }
 
     @Test
-    fun `message captions report a truncated answer`() {
+    fun `stream is elsewhere when another conversation owns it`() {
+        val activeId = ConversationId("active")
+        val ownerId = ConversationId("owner")
+        assertTrue(
+            ChatUiText.isStreamingElsewhere(
+                ChatState(
+                    isInitialLoading = false,
+                    conversations = listOf(
+                        ConversationUi(id = activeId),
+                        ConversationUi(id = ownerId),
+                    ),
+                    activeConversationId = activeId,
+                    activeStreamConversationId = ownerId,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `notice is null for a settled answer`() {
+        assertNull(ChatUiText.noticeRes(message(role = ChatRole.ASSISTANT, text = "Done")))
+    }
+
+    @Test
+    fun `notice reports a stopped generation`() {
         assertEquals(
-            listOf(R.string.chat_message_truncated),
-            ChatUiText.messageCaptions(
+            R.string.chat_message_stopped,
+            ChatUiText.noticeRes(message(role = ChatRole.ASSISTANT, text = "Part", stopped = true)),
+        )
+    }
+
+    @Test
+    fun `notice reports a truncated answer`() {
+        assertEquals(
+            R.string.chat_message_truncated,
+            ChatUiText.noticeRes(
                 message(role = ChatRole.ASSISTANT, text = "Part", isTruncated = true),
             ),
         )
     }
 
     @Test
-    fun `message captions keep the fixed order when both apply`() {
+    fun `notice keeps the stopped caption when both apply`() {
         assertEquals(
-            listOf(R.string.chat_message_stopped, R.string.chat_message_truncated),
-            ChatUiText.messageCaptions(
+            R.string.chat_message_stopped,
+            ChatUiText.noticeRes(
                 message(
                     role = ChatRole.ASSISTANT,
                     text = "Part",
@@ -223,6 +245,18 @@ class ChatUiTextTest {
                     isTruncated = true,
                 ),
             ),
+        )
+    }
+
+    @Test
+    fun `empty state offers exactly three suggestions`() {
+        assertEquals(
+            listOf(
+                R.string.chat_suggestion_status,
+                R.string.chat_suggestion_adguard,
+                R.string.chat_suggestion_restart,
+            ),
+            ChatUiText.suggestionRes(),
         )
     }
 
