@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="chat_conversations_limit">Conversation limit reached</string>
+    <string name="chat_conversations_limit">Conversation limit reached (max %1$s)</string>
     <string name="chat_conversations_open">Open conversations</string>
     <string name="chat_conversations_title">Conversations</string>
     <string name="chat_conversations_empty">No conversations yet</string>
@@ -19,7 +19,6 @@
     <string name="chat_models_loading">Loading models…</string>
     <string name="chat_model_placeholder">Select a model</string>
     <string name="chat_message_typing">Assistant is typing…</string>
-    <string name="chat_message_failed">The answer failed</string>
     <string name="chat_message_stopped">Generation stopped</string>
     <string name="chat_message_truncated">Answer truncated</string>
     <string name="chat_retry">Retry</string>

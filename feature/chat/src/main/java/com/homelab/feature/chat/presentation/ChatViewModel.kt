@@ -182,7 +182,14 @@ class ChatViewModel @Inject constructor(
                 }
             }
             if (!created) {
-                intent { postSideEffect(ChatSideEffect.ShowMessage(R.string.chat_conversations_limit)) }
+                intent {
+                    postSideEffect(
+                        ChatSideEffect.ShowMessage(
+                            id = R.string.chat_conversations_limit,
+                            args = listOf(ChatLimits.MAX_CONVERSATIONS.toString()),
+                        ),
+                    )
+                }
             }
         }
     }
