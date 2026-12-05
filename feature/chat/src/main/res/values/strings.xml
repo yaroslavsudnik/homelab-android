@@ -23,4 +23,15 @@
 
     <string name="chat_offline_message">Endpoint is unreachable, check the connection settings</string>
     <string name="chat_stream_busy">Another conversation is still answering</string>
+
+    <string name="chat_error_invalid_url">The endpoint URL is invalid</string>
+    <string name="chat_error_missing_credentials">No API key is saved for the endpoint</string>
+    <string name="chat_error_unauthorized">The endpoint rejected the API key</string>
+    <string name="chat_error_forbidden">The endpoint forbids this request</string>
+    <string name="chat_error_not_found">The model or endpoint was not found</string>
+    <string name="chat_error_rate_limited">Too many requests, try again later</string>
+    <string name="chat_error_server">The endpoint failed with a server error</string>
+    <string name="chat_error_timeout">The endpoint did not respond in time</string>
+    <string name="chat_error_network">The endpoint is unreachable</string>
+    <string name="chat_error_unknown">Unexpected endpoint error</string>
 </resources>

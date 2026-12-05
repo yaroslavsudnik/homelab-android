@@ -1,5 +1,6 @@
 package com.homelab.feature.chat.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -61,16 +62,14 @@ internal fun ChatMessageBubble(
                 ),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.xs),
             ) {
+                val bodyRes = ChatUiText.messageBodyRes(message)
                 when {
-                    message.isStreaming && message.text.isEmpty() -> TypingBubble()
-                    message.failure != null -> FailedBubble(onRetry = onRetry)
-                    else -> MessageText(text = message.text)
+                    bodyRes == null -> MessageText(text = message.text)
+                    message.failure != null -> FailedBubble(textRes = bodyRes, onRetry = onRetry)
+                    else -> TypingBubble(textRes = bodyRes)
                 }
-                if (message.stopped) {
-                    Caption(text = stringResource(R.string.chat_message_stopped))
-                }
-                if (message.isTruncated) {
-                    Caption(text = stringResource(R.string.chat_message_truncated))
+                ChatUiText.messageCaptions(message).forEach { captionRes ->
+                    Caption(text = stringResource(captionRes))
                 }
             }
         }
@@ -86,18 +85,18 @@ private fun MessageText(text: String) {
 }
 
 @Composable
-private fun TypingBubble() {
+private fun TypingBubble(@StringRes textRes: Int) {
     Text(
-        text = stringResource(R.string.chat_message_typing),
+        text = stringResource(textRes),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
 @Composable
-private fun FailedBubble(onRetry: () -> Unit) {
+private fun FailedBubble(@StringRes textRes: Int, onRetry: () -> Unit) {
     Text(
-        text = stringResource(R.string.chat_message_failed),
+        text = stringResource(textRes),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onErrorContainer,
     )

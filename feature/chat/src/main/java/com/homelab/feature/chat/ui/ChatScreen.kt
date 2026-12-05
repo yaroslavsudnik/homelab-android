@@ -1,6 +1,7 @@
 package com.homelab.feature.chat.ui
 
 import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,8 +79,11 @@ fun ChatScreen(
                 .fillMaxSize()
                 .imePadding(),
         ) {
-            if (messages.isEmpty()) {
-                EmptyConversation(modifier = Modifier.weight(1f))
+            if (ChatUiText.isEmpty(state)) {
+                EmptyConversation(
+                    failureRes = ChatUiText.modelsErrorRes(state),
+                    modifier = Modifier.weight(1f),
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -136,7 +140,10 @@ fun ChatScreen(
 }
 
 @Composable
-private fun EmptyConversation(modifier: Modifier = Modifier) {
+private fun EmptyConversation(
+    @StringRes failureRes: Int?,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -157,6 +164,14 @@ private fun EmptyConversation(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // A failed model load is the only reason the composer has nothing to send to.
+            if (failureRes != null) {
+                Text(
+                    text = stringResource(failureRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
