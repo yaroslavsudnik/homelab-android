@@ -14,3 +14,11 @@ annotation class DebugLogging
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class Readiness
+
+/**
+ * Marks the SSE chat profile: long read timeout (10000/60000/15000) for streaming
+ * `/v1/chat/completions`. No Retrofit is created for this profile.
+ */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class Sse

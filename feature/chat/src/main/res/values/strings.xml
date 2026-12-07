@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_conversations_limit">Conversation limit reached (max %1$s)</string>
+    <string name="chat_conversations_open">Open conversations</string>
+    <string name="chat_conversations_title">Conversations</string>
+    <string name="chat_conversations_empty">No conversations yet</string>
+    <string name="chat_conversations_new">New conversation</string>
+    <string name="chat_conversation_untitled">New conversation</string>
+    <string name="chat_conversation_delete">Delete conversation</string>
+    <string name="chat_conversation_streaming">Answer is streaming</string>
+
+    <string name="chat_empty_title">No messages yet</string>
+    <string name="chat_empty_hint">Ask the model anything to start the conversation</string>
+    <string name="chat_suggestion_status">Show the status of my services</string>
+    <string name="chat_suggestion_adguard">Summarize today\'s AdGuard stats</string>
+    <string name="chat_suggestion_restart">How do I restart a container?</string>
+    <string name="chat_open_connection">Set up the connection</string>
+    <string name="chat_demo_chip">DEMO</string>
+    <string name="chat_models_loading">Loading models…</string>
+    <string name="chat_model_placeholder">Select a model</string>
+    <string name="chat_message_typing">Assistant is typing…</string>
+    <string name="chat_message_stopped">Generation stopped</string>
+    <string name="chat_message_truncated">Answer truncated</string>
+    <string name="chat_retry">Retry</string>
+    <string name="chat_error_code">Code %1$d</string>
+    <string name="chat_composer_placeholder">Message the model</string>
+    <string name="chat_prompt_counter">%1$d / %2$d</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_stop">Stop</string>
+
+    <string name="chat_offline_message">Endpoint is unreachable, check the connection settings</string>
+    <string name="chat_stream_busy">Another conversation is still answering</string>
+
+    <string name="chat_error_invalid_url">The endpoint URL is invalid</string>
+    <string name="chat_error_missing_credentials">No API key is saved for the endpoint</string>
+    <string name="chat_error_unauthorized">The endpoint rejected the API key</string>
+    <string name="chat_error_forbidden">The endpoint forbids this request</string>
+    <string name="chat_error_not_found">The model or endpoint was not found</string>
+    <string name="chat_error_rate_limited">Too many requests, try again later</string>
+    <string name="chat_error_server">The endpoint failed with a server error</string>
+    <string name="chat_error_timeout">The endpoint did not respond in time</string>
+    <string name="chat_error_network">The endpoint is unreachable</string>
+    <string name="chat_error_unknown">Unexpected endpoint error</string>
+</resources>

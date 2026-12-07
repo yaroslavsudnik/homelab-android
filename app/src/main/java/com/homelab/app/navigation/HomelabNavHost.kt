@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -16,12 +15,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.homelab.app.R
-import com.homelab.core.designsystem.component.ComingSoonScreen
 import com.homelab.core.navigation.ChatRoute
 import com.homelab.core.navigation.ComposeAppNavigator
 import com.homelab.core.navigation.ConnectionRoute
 import com.homelab.core.navigation.DashboardRoute
+import com.homelab.feature.chat.ui.ChatRoute as ChatScreenRoute
 import com.homelab.feature.connection.ui.ConnectionRoute as ConnectionScreenRoute
 import com.homelab.feature.dashboard.ui.DashboardRoute as DashboardScreenRoute
 
@@ -59,7 +57,7 @@ fun HomelabNavHost(
                 DashboardScreenRoute(navigator = navigator)
             }
             composable<ChatRoute> {
-                ComingSoonScreen(title = stringResource(R.string.chat_title))
+                ChatScreenRoute(navigator = navigator)
             }
         }
     }
