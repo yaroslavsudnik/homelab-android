@@ -5,11 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -82,14 +88,52 @@ fun ChatScreen(
                 onOpenConversations = { onIntent(ChatIntent.OpenConversations) },
             )
         },
+        // The selector and the composer are docked: the bottom bar rides on the IME,
+        // so no gap is left between the composer and the keyboard.
+        bottomBar = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .imePadding(),
+            ) {
+                if (ChatUiText.isStreamingElsewhere(state)) {
+                    Text(
+                        text = stringResource(R.string.chat_stream_busy),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = AppSpacing.l),
+                    )
+                }
+                ChatModelSelector(
+                    models = state.models,
+                    selectedModel = state.selectedModel,
+                    onModelSelected = { model -> onIntent(ChatIntent.SelectModel(model)) },
+                    modifier = Modifier.padding(horizontal = AppSpacing.l),
+                )
+                ChatComposer(
+                    prompt = state.prompt,
+                    streaming = state.isStreaming,
+                    sendEnabled = ChatUiText.canSend(state),
+                    onPromptChange = { value -> onIntent(ChatIntent.PromptChanged(value)) },
+                    onSend = { onIntent(ChatIntent.Send) },
+                    onStop = { onIntent(ChatIntent.Stop) },
+                )
+            }
+        },
         containerColor = MaterialTheme.colorScheme.background,
+        // The nested scaffold must not re-apply system bar insets (the shell already did);
+        // the IME is consumed by the docked bottom bar instead.
+        contentWindowInsets = WindowInsets.safeDrawing.only(
+            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+        ),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
+                .consumeWindowInsets(innerPadding)
                 .padding(innerPadding)
-                .fillMaxSize()
-                .imePadding(),
+                .fillMaxSize(),
         ) {
             if (state.demoMode) {
                 DemoChip(
@@ -141,28 +185,6 @@ fun ChatScreen(
                     }
                 }
             }
-            if (ChatUiText.isStreamingElsewhere(state)) {
-                Text(
-                    text = stringResource(R.string.chat_stream_busy),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = AppSpacing.l),
-                )
-            }
-            ChatModelSelector(
-                models = state.models,
-                selectedModel = state.selectedModel,
-                onModelSelected = { model -> onIntent(ChatIntent.SelectModel(model)) },
-                modifier = Modifier.padding(horizontal = AppSpacing.l),
-            )
-            ChatComposer(
-                prompt = state.prompt,
-                streaming = state.isStreaming,
-                sendEnabled = ChatUiText.canSend(state),
-                onPromptChange = { value -> onIntent(ChatIntent.PromptChanged(value)) },
-                onSend = { onIntent(ChatIntent.Send) },
-                onStop = { onIntent(ChatIntent.Stop) },
-            )
         }
     }
 

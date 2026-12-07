@@ -1,5 +1,9 @@
 package com.homelab.app.navigation
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -27,6 +31,7 @@ import com.homelab.feature.dashboard.ui.DashboardRoute as DashboardScreenRoute
  * The only place where concrete feature screens are known: `:core:navigation` keeps routes
  * only, so features never depend on each other. The shell owns the three-tab bottom bar.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomelabNavHost(
     modifier: Modifier = Modifier,
@@ -39,16 +44,22 @@ fun HomelabNavHost(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            AppBottomBar(
-                selected = backStackEntry.toAppTab(),
-                onSelect = navController::switchTab,
-            )
+            // While the IME is visible the tab bar would sit behind the keyboard and reserve
+            // dead space under the chat composer — hide it and let the IME own the bottom.
+            if (!WindowInsets.isImeVisible) {
+                AppBottomBar(
+                    selected = backStackEntry.toAppTab(),
+                    onSelect = navController::switchTab,
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = ConnectionRoute,
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier
+                .consumeWindowInsets(innerPadding)
+                .padding(innerPadding),
         ) {
             composable<ConnectionRoute> {
                 ConnectionScreenRoute(navigator = navigator)
