@@ -108,8 +108,9 @@ class RealDashboardRepository @Inject constructor(
             ReadinessResult.Failed(ConnectionFailure.Network)
         }
         cache.put(kind, result)
-        // Only AdGuardHome authenticates with the readiness request itself; `/health` of LiteLLM
-        // never checks the API key, so the key cannot be marked verified here.
+        // Only AdGuardHome authenticates with the readiness request itself; `/health/readiness`
+        // of LiteLLM (and its `/health/liveliness` fallback) never checks the API key, so the
+        // key cannot be marked verified here.
         if (kind == ServiceKind.ADGUARD_HOME && result is ReadinessResult.Ready) {
             settings.markVerified(kind, clock.millis())
         }

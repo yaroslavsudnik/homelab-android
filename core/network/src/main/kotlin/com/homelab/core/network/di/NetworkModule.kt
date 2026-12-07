@@ -20,6 +20,8 @@ object NetworkModule {
     fun provideJson(): Json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
+        // Request bodies must carry defaulted fields (`stream`, `max_tokens`, `temperature`).
+        encodeDefaults = true
     }
 
     @Provides
