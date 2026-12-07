@@ -18,9 +18,16 @@ interface LiteLlmApi {
     ): Response<ModelsDto>
 
     /**
-     * Dashboard readiness check of `<base>/health`. Deliberately takes no credentials: the key
-     * is never read and no `Authorization` header is sent. The body is ignored.
+     * Dashboard readiness check of `<base>/health/readiness`. Deliberately takes no credentials:
+     * the key is never read and no `Authorization` header is sent. The body is ignored.
      */
     @GET
-    suspend fun health(@Url url: String): Response<Unit>
+    suspend fun readiness(@Url url: String): Response<Unit>
+
+    /**
+     * Public liveness check of `<base>/health/liveliness`, used only as a `404` fallback for
+     * gateways that predate the readiness endpoint. Also credential-free.
+     */
+    @GET
+    suspend fun liveliness(@Url url: String): Response<Unit>
 }
