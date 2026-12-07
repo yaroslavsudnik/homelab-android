@@ -1,11 +1,13 @@
 package com.homelab.core.network.chat
 
+import android.util.Log
 import com.homelab.core.model.ChatFinishReason
 import com.homelab.core.model.ChatLimits
 import com.homelab.core.model.ChatStreamEvent
 import com.homelab.core.model.ConnectionFailure
 import com.homelab.core.model.HttpsUrlValidator
 import com.homelab.core.model.UrlValidation
+import com.homelab.core.network.BuildConfig
 import com.homelab.core.network.ConnectionFailureMapper
 import com.homelab.core.network.RetryPolicy
 import com.homelab.core.network.api.litellm.chat.ChatCompletionChunkDto
@@ -47,14 +49,20 @@ class LiteLlmChatStreamClient internal constructor(
     private val retryBaseDelayMs: Long = ChatLimits.RETRY_BASE_DELAY_MS,
     private val eventSourceFactory: EventSource.Factory = EventSources.createFactory(client),
     private val validateUrl: (String) -> UrlValidation = { HttpsUrlValidator.validate(it) },
+    private val log: (String) -> Unit = {},
 ) {
 
     @Inject
     constructor(@Sse client: OkHttpClient, json: Json) : this(
-        client,
-        json,
-        ChatLimits.FIRST_TOKEN_TIMEOUT_MS,
-        ChatLimits.MAX_STREAM_DURATION_MS,
+        client = client,
+        json = json,
+        firstTokenTimeoutMs = ChatLimits.FIRST_TOKEN_TIMEOUT_MS,
+        maxStreamDurationMs = ChatLimits.MAX_STREAM_DURATION_MS,
+        log = if (BuildConfig.DEBUG) {
+            { message: String -> Log.d(TAG, message) }
+        } else {
+            { _: String -> }
+        },
     )
 
     fun stream(
@@ -105,7 +113,8 @@ class LiteLlmChatStreamClient internal constructor(
             close()
         }
 
-        fun startWatchdogs(eventSource: EventSource) {
+        fun restartFirstTokenWatchdog() {
+            if (completed || firstTokenReceived) return
             firstTokenJob?.cancel()
             firstTokenJob = launch {
                 delay(firstTokenTimeoutMs)
@@ -114,6 +123,10 @@ class LiteLlmChatStreamClient internal constructor(
                     emitTerminal(ChatStreamEvent.Failed(ConnectionFailure.Timeout))
                 }
             }
+        }
+
+        fun startWatchdogs(eventSource: EventSource) {
+            restartFirstTokenWatchdog()
             if (maxDurationJob == null) {
                 maxDurationJob = launch {
                     delay(maxStreamDurationMs)
@@ -141,6 +154,7 @@ class LiteLlmChatStreamClient internal constructor(
                 }
 
                 override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+                    if (completed) return
                     if (data.isBlank()) return
                     if (data == DONE_MARKER) {
                         emitTerminal(ChatStreamEvent.Completed(ChatFinishReason.STOP, truncated = false))
@@ -165,7 +179,11 @@ class LiteLlmChatStreamClient internal constructor(
                     }
 
                     val content = choice.delta?.content
-                    if (content.isNullOrEmpty()) return
+                    if (content.isNullOrEmpty()) {
+                        // Reasoning tokens keep the stream alive but are not the first visible token.
+                        if (!choice.delta?.reasoningContent.isNullOrEmpty()) restartFirstTokenWatchdog()
+                        return
+                    }
 
                     firstTokenReceived = true
                     firstTokenJob?.cancel()
@@ -188,6 +206,11 @@ class LiteLlmChatStreamClient internal constructor(
                 override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                     if (completed) return
                     if (t is CancellationException) throw t
+                    log(
+                        "sse failure: code=${response?.code} " +
+                            "contentType=${response?.header("Content-Type")} " +
+                            "error=${t?.javaClass?.simpleName}: ${t?.message}",
+                    )
 
                     if (firstTokenReceived) {
                         emitTerminal(ChatStreamEvent.Completed(ChatFinishReason.UNKNOWN, truncated = true))
@@ -265,6 +288,7 @@ class LiteLlmChatStreamClient internal constructor(
         request: ChatCompletionRequestDto,
     ): Request {
         val body = json.encodeToString(ChatCompletionRequestDto.serializer(), request)
+        log("request body: $body")
         return Request.Builder()
             .url(baseUrl + CHAT_COMPLETIONS_PATH)
             .header("Authorization", BEARER_PREFIX + bearerToken)
@@ -295,6 +319,7 @@ class LiteLlmChatStreamClient internal constructor(
     }
 
     private companion object {
+        const val TAG = "LiteLlmChatStream"
         const val CHAT_COMPLETIONS_PATH = "/v1/chat/completions"
         const val BEARER_PREFIX = "Bearer "
         const val SSE_MEDIA_TYPE = "text/event-stream"

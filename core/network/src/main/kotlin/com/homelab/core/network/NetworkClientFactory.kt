@@ -47,7 +47,7 @@ class NetworkClientFactory @Inject constructor(
             // The header is never printed, not even in a debug build.
             redactHeader(AUTHORIZATION_HEADER)
             level = if (debugLogging) {
-                HttpLoggingInterceptor.Level.BASIC
+                HttpLoggingInterceptor.Level.HEADERS
             } else {
                 HttpLoggingInterceptor.Level.NONE
             }
