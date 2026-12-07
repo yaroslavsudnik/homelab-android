@@ -11,6 +11,7 @@ import com.homelab.feature.chat.domain.ChatStreamRequest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.transformWhile
 
 /**
  * The only [ChatRepository] the DI graph exposes. Flipping Demo Mode in runtime switches
@@ -30,6 +31,17 @@ class ChatRepositoryRouter @Inject constructor(
 
     override suspend fun listModels(): ChatModelsResult = delegate.call { it.listModels() }
 
+    /**
+     * The chat stream is finite: a terminal event ends the answer. The demo/real switch is a
+     * never-ending `StateFlow`, so the raw [DemoAwareRepository.observe] wrapper would stay
+     * subscribed after `Completed`/`Failed` and the caller would never release the stream slot.
+     * [transformWhile] closes the flow right after the terminal event, keeping the resubscription
+     * on a mode flip intact.
+     */
     override fun stream(request: ChatStreamRequest): Flow<ChatStreamEvent> =
         delegate.observe { it.stream(request) }
+            .transformWhile { event ->
+                emit(event)
+                event is ChatStreamEvent.Delta
+            }
 }
