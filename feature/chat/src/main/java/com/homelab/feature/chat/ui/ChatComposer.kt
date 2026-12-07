@@ -1,6 +1,7 @@
 package com.homelab.feature.chat.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,63 +44,68 @@ internal fun ChatComposer(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = AppSize.cardElevation,
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = AppSpacing.l, vertical = AppSpacing.m),
-            horizontalArrangement = Arrangement.spacedBy(AppSpacing.s),
-            verticalAlignment = Alignment.Bottom,
         ) {
-            OutlinedTextField(
-                value = prompt,
-                onValueChange = { onPromptChange(it.take(ChatLimits.PROMPT_MAX_CHARS)) },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text(text = stringResource(R.string.chat_composer_placeholder)) },
-                textStyle = MaterialTheme.typography.bodyLarge,
-                shape = RoundedCornerShape(AppRadius.field),
-                maxLines = COMPOSER_MAX_LINES,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
-                supportingText = {
-                    Text(
-                        text = stringResource(
-                            R.string.chat_prompt_counter,
-                            prompt.length,
-                            ChatLimits.PROMPT_MAX_CHARS,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = prompt,
+                    onValueChange = { onPromptChange(it.take(ChatLimits.PROMPT_MAX_CHARS)) },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(text = stringResource(R.string.chat_composer_placeholder)) },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    shape = RoundedCornerShape(AppRadius.field),
+                    maxLines = COMPOSER_MAX_LINES,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                )
+                if (streaming) {
+                    TextButton(
+                        onClick = onStop,
+                        modifier = Modifier.defaultMinSize(
+                            minWidth = AppSize.minTouchTarget,
+                            minHeight = AppSize.minTouchTarget,
                         ),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                },
-            )
-            if (streaming) {
-                TextButton(
-                    onClick = onStop,
-                    modifier = Modifier.defaultMinSize(
-                        minWidth = AppSize.minTouchTarget,
-                        minHeight = AppSize.minTouchTarget,
-                    ),
-                    shape = RoundedCornerShape(AppRadius.button),
-                ) {
-                    Text(
-                        text = stringResource(R.string.chat_stop),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            } else {
-                Button(
-                    onClick = onSend,
-                    enabled = sendEnabled && prompt.isNotBlank(),
-                    modifier = Modifier.defaultMinSize(
-                        minWidth = AppSize.minTouchTarget,
-                        minHeight = AppSize.minTouchTarget,
-                    ),
-                    shape = RoundedCornerShape(AppRadius.button),
-                ) {
-                    Text(
-                        text = stringResource(R.string.chat_send),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                        shape = RoundedCornerShape(AppRadius.button),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_stop),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onSend,
+                        enabled = sendEnabled && prompt.isNotBlank(),
+                        modifier = Modifier.defaultMinSize(
+                            minWidth = AppSize.minTouchTarget,
+                            minHeight = AppSize.minTouchTarget,
+                        ),
+                        shape = RoundedCornerShape(AppRadius.button),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.chat_send),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
+            Text(
+                text = stringResource(
+                    R.string.chat_prompt_counter,
+                    prompt.length,
+                    ChatLimits.PROMPT_MAX_CHARS,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = AppSpacing.xs),
+            )
         }
     }
 }
