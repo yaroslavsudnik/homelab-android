@@ -37,10 +37,10 @@ class NetworkClientFactoryTest {
     }
 
     @Test
-    fun `logs basic information in a debug build`() {
+    fun `logs headers in a debug build`() {
         val interceptor = loggingInterceptor(factory(debugLogging = true))
 
-        assertEquals(HttpLoggingInterceptor.Level.BASIC, interceptor.level)
+        assertEquals(HttpLoggingInterceptor.Level.HEADERS, interceptor.level)
     }
 
     @Test
