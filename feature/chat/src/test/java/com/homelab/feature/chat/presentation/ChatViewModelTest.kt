@@ -12,6 +12,10 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.thread
+import kotlin.concurrent.withLock
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -315,6 +319,33 @@ class ChatViewModelTest {
         assertFalse(conversation.messages.any { it.text == "prompt-0" })
     }
 
+    @Test
+    fun `prompt changes are applied in order so the last keystroke wins`() = chatTest {
+        // The composer reports every keystroke: a background dispatcher that starts the
+        // reducers out of order lets an older prompt overwrite the newer one (the jitter).
+        val lateDispatcher = LifoTestDispatcher()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = ChatViewModel(
+            repository = FakeChatRepository(),
+            idFactory = SequentialChatIdFactory(),
+            dispatchers = TestDispatcherProvider(lateDispatcher),
+            clock = clock,
+        ).also { viewModel = it }
+
+        var typed = ""
+        for (symbol in "test") {
+            typed += symbol
+            viewModel.onIntent(ChatIntent.PromptChanged(typed))
+        }
+        // Let every keystroke coroutine and orbit intent settle before asserting: the bug
+        // shows up as an older value overwriting the newest one after the correct state.
+        lateDispatcher.awaitIdle()
+        viewModel.container.joinIntents()
+
+        assertEquals("test", viewModel.container.stateFlow.value.prompt)
+        lateDispatcher.close()
+    }
+
     /** Types the prompt and waits for the state, then sends the contract `Send` object. */
     private fun TestScope.send(viewModel: ChatViewModel, text: String) {
         viewModel.onIntent(ChatIntent.PromptChanged(text))
@@ -410,6 +441,63 @@ class ChatViewModelTest {
         override val io: CoroutineDispatcher = dispatcher
         override val default: CoroutineDispatcher = dispatcher
         override val main: CoroutineDispatcher = dispatcher
+    }
+
+    /**
+     * Mimics an unordered multi-threaded pool: the newest queued block runs first, so the
+     * coroutines of per-keystroke launches finish in reverse order and older state wins.
+     */
+    private class LifoTestDispatcher : CoroutineDispatcher() {
+        private val lock = ReentrantLock()
+        private val notEmpty = lock.newCondition()
+        private val idle = lock.newCondition()
+        private val pending = ArrayDeque<Runnable>()
+        private var running = 0
+
+        @Volatile
+        private var closed = false
+
+        init {
+            thread(name = "lifo-test-dispatcher", isDaemon = true) {
+                while (true) {
+                    val block = lock.withLock {
+                        while (pending.isEmpty() && !closed) notEmpty.await()
+                        val next = pending.removeLastOrNull() ?: return@thread
+                        running++
+                        next
+                    }
+                    try {
+                        block.run()
+                    } finally {
+                        lock.withLock {
+                            running--
+                            idle.signalAll()
+                        }
+                    }
+                }
+            }
+        }
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            lock.withLock {
+                pending.addLast(block)
+                notEmpty.signalAll()
+            }
+        }
+
+        /** Waits until every queued and running block is done. */
+        fun awaitIdle() {
+            lock.withLock {
+                while (pending.isNotEmpty() || running > 0) idle.await()
+            }
+        }
+
+        fun close() {
+            lock.withLock {
+                closed = true
+                notEmpty.signalAll()
+            }
+        }
     }
 
     private companion object {
