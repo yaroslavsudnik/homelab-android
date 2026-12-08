@@ -346,11 +346,116 @@ class ChatViewModelTest {
         lateDispatcher.close()
     }
 
+    @Test
+    fun `typing keeps the order across conversation switches`() = chatTest {
+        // Screens and dialogs send conversation intents between keystrokes: the prompt must
+        // survive them and the last keystroke must still win on an unordered pool.
+        val lateDispatcher = LifoTestDispatcher()
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val viewModel = ChatViewModel(
+            repository = FakeChatRepository(),
+            idFactory = SequentialChatIdFactory(),
+            dispatchers = TestDispatcherProvider(lateDispatcher),
+            clock = clock,
+        ).also { viewModel = it }
+
+        var typed = ""
+        for (symbol in "test") {
+            typed += symbol
+            viewModel.onIntent(ChatIntent.PromptChanged(typed))
+        }
+        settle(lateDispatcher)
+        assertEquals("test", viewModel.container.stateFlow.value.prompt)
+
+        viewModel.onIntent(ChatIntent.NewConversation)
+        settle(lateDispatcher)
+        viewModel.onIntent(ChatIntent.NewConversation)
+        settle(lateDispatcher)
+        val first = viewModel.container.stateFlow.value.conversations.first().id
+
+        viewModel.onIntent(ChatIntent.SelectConversation(first))
+        settle(lateDispatcher)
+        assertEquals(first, viewModel.container.stateFlow.value.activeConversationId)
+
+        typed += "!"
+        viewModel.onIntent(ChatIntent.PromptChanged(typed))
+        settle(lateDispatcher)
+
+        val state = viewModel.container.stateFlow.value
+        assertEquals("test!", state.prompt)
+        assertEquals(first, state.activeConversationId)
+        lateDispatcher.close()
+    }
+
+    @Test
+    fun `a prompt longer than PROMPT_MAX_CHARS is truncated`() = chatTest {
+        val viewModel = startedViewModel(FakeChatRepository())
+
+        viewModel.onIntent(ChatIntent.PromptChanged("a".repeat(ChatLimits.PROMPT_MAX_CHARS)))
+        awaitState("the exact limit is kept") { it.prompt.length == ChatLimits.PROMPT_MAX_CHARS }
+
+        viewModel.onIntent(
+            ChatIntent.PromptChanged("b".repeat(ChatLimits.PROMPT_MAX_CHARS + 25)),
+        )
+        awaitState("the overlong prompt is truncated") {
+            it.prompt.length == ChatLimits.PROMPT_MAX_CHARS
+        }
+        assertEquals("b".repeat(ChatLimits.PROMPT_MAX_CHARS), viewModel.container.stateFlow.value.prompt)
+    }
+
+    @Test
+    fun `the prompt is cleared after a successful send`() = chatTest {
+        val repository = FakeChatRepository()
+        val viewModel = startedViewModel(repository)
+
+        send(viewModel, "hello")
+        awaitCondition("stream started") { repository.isStreamActive }
+        repository.emit(ChatStreamEvent.Delta("hi"))
+        repository.emit(ChatStreamEvent.Completed(ChatFinishReason.STOP, truncated = false))
+
+        val state = awaitState("stream settled") {
+            it.activeStreamConversationId == null && it.prompt.isEmpty()
+        }
+        assertEquals("", state.prompt)
+        assertEquals(1, repository.streamCalls)
+    }
+
+    @Test
+    fun `typing survives a demo mode switch and a model reload`() = chatTest {
+        val repository = FakeChatRepository()
+        val viewModel = startedViewModel(repository)
+        awaitCondition("initial load finished") { repository.listModelsCalls >= 1 }
+
+        viewModel.onIntent(ChatIntent.PromptChanged("draft"))
+        awaitState("prompt applied") { it.prompt == "draft" }
+
+        repository.setDemoMode(false)
+        awaitState("demo mode off") { !it.demoMode }
+        assertEquals("draft", viewModel.container.stateFlow.value.prompt)
+
+        viewModel.onIntent(ChatIntent.LoadModels)
+        awaitState("models reloaded") { repository.listModelsCalls >= 2 }
+        assertEquals("draft", viewModel.container.stateFlow.value.prompt)
+    }
+
     /** Types the prompt and waits for the state, then sends the contract `Send` object. */
     private fun TestScope.send(viewModel: ChatViewModel, text: String) {
         viewModel.onIntent(ChatIntent.PromptChanged(text))
         awaitState("prompt changed") { it.prompt == text.take(ChatLimits.PROMPT_MAX_CHARS) }
         viewModel.onIntent(ChatIntent.Send)
+    }
+
+    /**
+     * Pumps the virtual-time scheduler and the unordered dispatcher in turns until every
+     * coroutine and orbit intent has settled: deterministic waiting without polling.
+     */
+    private suspend fun TestScope.settle(dispatcher: LifoTestDispatcher) {
+        repeat(2) {
+            runCurrent()
+            dispatcher.awaitIdle()
+            runCurrent()
+            viewModel?.container?.joinIntents()
+        }
     }
 
     private fun TestScope.startedViewModel(repository: FakeChatRepository): ChatViewModel {
