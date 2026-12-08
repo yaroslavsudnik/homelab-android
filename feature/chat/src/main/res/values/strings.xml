@@ -11,8 +11,8 @@
 
     <string name="chat_empty_title">No messages yet</string>
     <string name="chat_empty_hint">Ask the model anything to start the conversation</string>
-    <string name="chat_suggestion_status">Show the status of my services</string>
-    <string name="chat_suggestion_adguard">Summarize today\'s AdGuard stats</string>
+    <string name="chat_suggestion_hello">Hello!</string>
+    <string name="chat_suggestion_test">It\'s a test message. Just answer \'test\'</string>
     <string name="chat_suggestion_restart">How do I restart a container?</string>
     <string name="chat_open_connection">Set up the connection</string>
     <string name="chat_demo_chip">DEMO</string>

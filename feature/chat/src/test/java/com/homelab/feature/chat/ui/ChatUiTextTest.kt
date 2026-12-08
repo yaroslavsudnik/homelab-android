@@ -261,8 +261,8 @@ class ChatUiTextTest {
     fun `empty state offers exactly three suggestions`() {
         assertEquals(
             listOf(
-                R.string.chat_suggestion_status,
-                R.string.chat_suggestion_adguard,
+                R.string.chat_suggestion_hello,
+                R.string.chat_suggestion_test,
                 R.string.chat_suggestion_restart,
             ),
             ChatUiText.suggestionRes(),

@@ -66,8 +66,8 @@ internal object ChatUiText {
     /** The three prompts offered by the empty state. */
     @StringRes
     fun suggestionRes(): List<Int> = listOf(
-        R.string.chat_suggestion_status,
-        R.string.chat_suggestion_adguard,
+        R.string.chat_suggestion_hello,
+        R.string.chat_suggestion_test,
         R.string.chat_suggestion_restart,
     )
 }
