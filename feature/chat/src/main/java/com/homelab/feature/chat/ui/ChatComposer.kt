@@ -15,10 +15,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import com.homelab.core.designsystem.theme.AppRadius
 import com.homelab.core.designsystem.theme.AppSize
 import com.homelab.core.designsystem.theme.AppSpacing
@@ -39,6 +46,19 @@ internal fun ChatComposer(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The field owns a TextFieldValue so the selection (the cursor) survives recomposition
+    // and is not reset when the value is re-rendered from the state.
+    var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(prompt, selection = TextRange(prompt.length)))
+    }
+    // External prompt updates (the field is cleared after Send, suggestion chips fill it)
+    // are synced into the local value; the echoed keystrokes never touch it.
+    LaunchedEffect(prompt) {
+        if (prompt != value.text) {
+            value = TextFieldValue(prompt, selection = TextRange(prompt.length))
+        }
+    }
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -55,8 +75,12 @@ internal fun ChatComposer(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
-                    value = prompt,
-                    onValueChange = { onPromptChange(it.take(ChatLimits.PROMPT_MAX_CHARS)) },
+                    value = value,
+                    onValueChange = { changed ->
+                        val capped = changed.copy(text = changed.text.take(ChatLimits.PROMPT_MAX_CHARS))
+                        value = capped
+                        onPromptChange(capped.text)
+                    },
                     modifier = Modifier.weight(1f),
                     placeholder = { Text(text = stringResource(R.string.chat_composer_placeholder)) },
                     textStyle = MaterialTheme.typography.bodyLarge,

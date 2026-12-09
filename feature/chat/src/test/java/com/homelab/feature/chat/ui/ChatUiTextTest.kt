@@ -146,6 +146,15 @@ class ChatUiTextTest {
     }
 
     @Test
+    fun `send is disabled for an empty prompt`() {
+        assertFalse(
+            ChatUiText.canSend(
+                ChatState(isInitialLoading = false, selectedModel = "gpt-4o-mini", prompt = ""),
+            ),
+        )
+    }
+
+    @Test
     fun `send is disabled while a stream is running`() {
         val id = ConversationId("busy")
         assertFalse(
@@ -252,8 +261,8 @@ class ChatUiTextTest {
     fun `empty state offers exactly three suggestions`() {
         assertEquals(
             listOf(
-                R.string.chat_suggestion_status,
-                R.string.chat_suggestion_adguard,
+                R.string.chat_suggestion_hello,
+                R.string.chat_suggestion_test,
                 R.string.chat_suggestion_restart,
             ),
             ChatUiText.suggestionRes(),

@@ -159,9 +159,9 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun promptChanged(value: String) {
-        viewModelScope.launch(dispatchers.default) {
-            intent { reduce { state.copy(prompt = value.take(ChatLimits.PROMPT_MAX_CHARS)) } }
-        }
+        // Applied synchronously: per-keystroke launches on a multi-threaded pool would
+        // enqueue the reducers out of order, letting an older prompt overwrite the newest.
+        intent { reduce { state.copy(prompt = value.take(ChatLimits.PROMPT_MAX_CHARS)) } }
     }
 
     private fun setConversationsSheetOpen(open: Boolean) {
